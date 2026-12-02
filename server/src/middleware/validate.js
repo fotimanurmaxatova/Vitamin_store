@@ -9,11 +9,15 @@ const validateRegister = [
     body('email')
         .trim()
         .isEmail().withMessage('A valid email is required')
-        .normalizeEmail()
+        .normalizeEmail({ gmail_remove_dots: false, gmail_remove_subaddress: false })
         .isLength({ max: 255 }).withMessage('Email must not exceed 255 characters'),
 
     body('password')
-        .isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
+        .isLength({ min: 8 }).withMessage('Password must be at least 8 characters')
+        // bcrypt only uses the first 72 bytes, so longer passwords are rejected.
+        .isLength({ max: 72 }).withMessage('Password must not exceed 72 characters')
+        .matches(/[A-Za-z]/).withMessage('Password must contain at least one letter')
+        .matches(/\d/).withMessage('Password must contain at least one number'),
 
     body('phone')
         .optional({ values: 'falsy' })
@@ -24,7 +28,7 @@ const validateLogin = [
     body('email')
         .trim()
         .isEmail().withMessage('A valid email is required')
-        .normalizeEmail(),
+        .normalizeEmail({ gmail_remove_dots: false, gmail_remove_subaddress: false }),
 
     body('password')
         .notEmpty().withMessage('Password is required')
@@ -36,6 +40,7 @@ const checkValidation = (req, res, next) => {
     if (!errors.isEmpty()) {
         return res.status(400).json({
             status: 'error',
+            message: 'Validation failed',
             errors: errors.array().map(error => ({
                 field: error.path,
                 message: error.msg

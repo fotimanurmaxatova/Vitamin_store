@@ -2,6 +2,10 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const pool = require('../config/db');
 
+// Hash of a random string, used to keep login timing similar when the
+// email does not exist (prevents user enumeration through response time).
+const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 10);
+
 const register = async (req, res, next) => {
     try {
         const { full_name, email, password, phone } = req.body;
@@ -33,6 +37,14 @@ const register = async (req, res, next) => {
             user: result.rows[0]
         });
     } catch (error) {
+        // Two simultaneous registrations can both pass the check above;
+        // the UNIQUE constraint on users.email is the real guarantee.
+        if (error.code === '23505') {
+            return res.status(409).json({
+                status: 'error',
+                message: 'Email is already registered'
+            });
+        }
         next(error);
     }
 };
@@ -47,6 +59,7 @@ const login = async (req, res, next) => {
         );
 
         if (result.rows.length === 0) {
+            await bcrypt.compare(password, DUMMY_HASH);
             return res.status(401).json({
                 status: 'error',
                 message: 'Invalid email or password'
