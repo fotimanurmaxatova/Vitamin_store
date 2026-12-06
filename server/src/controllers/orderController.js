@@ -24,8 +24,14 @@ const attachItems = async (db, orders) => {
          ORDER BY oi.id`,
         [ids]
     );
+    const cardIds = [...new Set(orders.map((o) => o.card_id).filter(Boolean))];
+    const cards = cardIds.length
+        ? (await db.query('SELECT id, card_type, last4 FROM payment_cards WHERE id = ANY($1::int[])', [cardIds])).rows
+        : [];
+    const cardById = new Map(cards.map((c) => [c.id, c]));
     return orders.map((order) => ({
         ...toOrder(order),
+        payment_card: cardById.get(order.card_id) || null,
         items: items.rows
             .filter((i) => i.order_id === order.id)
             .map((i) => ({
@@ -42,7 +48,7 @@ const attachItems = async (db, orders) => {
 // All steps run in ONE transaction: either the whole order is stored and the
 // stock is reduced, or nothing changes (ROLLBACK).
 const create = async (req, res, next) => {
-    const { shipping_address, contact_phone } = req.body;
+    const { shipping_address, contact_phone, region, city, notes } = req.body;
 
     // Merge duplicate product ids, e.g. [{1,2},{1,3}] -> {1: 5}
     const wanted = new Map();
@@ -81,10 +87,21 @@ const create = async (req, res, next) => {
             throw new HttpError(409, 'Some items cannot be ordered', problems);
         }
 
+        // Payment card: the one sent by the client, or the customer's newest card.
+        const card = (await client.query(
+            `SELECT id, balance FROM payment_cards
+             WHERE user_id = $1 AND ($2::int IS NULL OR id = $2)
+             ORDER BY created_at DESC, id DESC LIMIT 1 FOR UPDATE`,
+            [req.user.id, req.body.card_id ?? null]
+        )).rows[0];
+        if (!card) {
+            throw new HttpError(402, req.body.card_id ? 'Payment card not found' : 'Add a payment card before ordering');
+        }
+
         const order = await client.query(
-            `INSERT INTO orders (user_id, status, total_amount, shipping_address, contact_phone)
-             VALUES ($1, 'pending', 0, $2, $3) RETURNING id`,
-            [req.user.id, shipping_address, contact_phone]
+            `INSERT INTO orders (user_id, status, total_amount, shipping_address, contact_phone, region, city, notes, card_id)
+             VALUES ($1, 'pending', 0, $2, $3, $4, $5, $6, $7) RETURNING id`,
+            [req.user.id, shipping_address, contact_phone, region || null, city || null, notes || null, card.id]
         );
         const orderId = order.rows[0].id;
 
@@ -103,12 +120,21 @@ const create = async (req, res, next) => {
         }
 
         // Exact decimal total computed by PostgreSQL.
-        await client.query(
+        const totalRow = await client.query(
             `UPDATE orders SET total_amount =
                 (SELECT COALESCE(SUM(quantity * unit_price), 0) FROM order_items WHERE order_id = $1)
-             WHERE id = $1`,
+             WHERE id = $1 RETURNING total_amount`,
             [orderId]
         );
+        const total = Number(totalRow.rows[0].total_amount);
+
+        // Charge the (simulated) card in the same transaction.
+        if (Number(card.balance) < total) {
+            throw new HttpError(402, 'Insufficient card balance', [{
+                field: 'card_id', message: `Card balance is ${Number(card.balance)}, order total is ${total}`
+            }]);
+        }
+        await client.query('UPDATE payment_cards SET balance = balance - $1 WHERE id = $2', [total, card.id]);
 
         await client.query('COMMIT');
 
@@ -147,7 +173,7 @@ const listMine = async (req, res, next) => {
 const getOne = async (req, res, next) => {
     try {
         const result = await pool.query(
-            `SELECT o.*, u.full_name AS customer_name, u.email AS customer_email
+            `SELECT o.*, u.full_name AS customer_name, u.username AS customer_username, u.email AS customer_email
              FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = $1`,
             [req.params.id]
         );
@@ -182,6 +208,11 @@ const changeStatus = async (orderId, newStatus, actor) => {
                  FROM order_items oi WHERE oi.order_id = $1 AND oi.product_id = p.id`,
                 [orderId]
             );
+            // Refund the card that paid for the order (if it still exists).
+            if (order.card_id) {
+                await client.query('UPDATE payment_cards SET balance = balance + $1 WHERE id = $2',
+                    [order.total_amount, order.card_id]);
+            }
         }
         await client.query('UPDATE orders SET status = $1 WHERE id = $2', [newStatus, orderId]);
         await client.query('COMMIT');
@@ -233,7 +264,7 @@ const listAll = async (req, res, next) => {
             `SELECT COUNT(*) FROM orders o ${where}`, params
         )).rows[0].count);
         const orders = await pool.query(
-            `SELECT o.*, u.full_name AS customer_name, u.email AS customer_email
+            `SELECT o.*, u.full_name AS customer_name, u.username AS customer_username, u.email AS customer_email
              FROM orders o JOIN users u ON u.id = o.user_id
              ${where}
              ORDER BY o.created_at DESC, o.id DESC

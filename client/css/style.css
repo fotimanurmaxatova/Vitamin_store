@@ -1,0 +1,194 @@
+/* =====================================================================
+   Dia.Beauty — design tokens, base and typography
+   ---------------------------------------------------------------------
+   Burgundy carries text and actions, Rose answers hover/selection,
+   Blush is the only surface tint, Ivory is the page, Champagne is used
+   only as hairlines and small marks (it is too light for text).
+   ===================================================================== */
+
+:root {
+    /* Colour — taken from the approved mockup: blush surfaces, deep burgundy actions */
+    --c-burgundy: #5C222C;
+    --c-burgundy-deep: #451820;
+    --c-rose: #C9858B;
+    --c-blush: #F6D9D6;          /* circles, chips, soft fills */
+    --c-blush-soft: #FBEAE7;     /* section tint */
+    --c-page: #FDF5F3;           /* page background */
+    --c-ivory: #FDF5F3;          /* alias kept for older rules */
+    --c-card: #FFFBFA;           /* cards and inputs */
+    --c-gold: #C9A36B;
+    --c-ink: #2E2426;
+    --c-muted: #6E6164;
+    --c-white: #FFFFFF;
+    --c-line: #F0D9D5;
+    --c-success: #3E7A55;
+    --c-danger: #B0303A;
+
+    --shadow-card: 0 1px 2px rgba(92, 34, 44, .04), 0 8px 24px rgba(92, 34, 44, .06);
+    --shadow-lift: 0 2px 4px rgba(92, 34, 44, .06), 0 14px 32px rgba(92, 34, 44, .12);
+
+    /* Type */
+    --f-display: 'Bodoni Moda', 'Didot', 'Bodoni 72', Georgia, serif;
+    --f-body: 'Jost', 'Futura', 'Century Gothic', system-ui, sans-serif;
+
+    --fs-xs: 0.8125rem; --fs-sm: 0.9063rem; --fs-base: 1rem; --fs-md: 1.1875rem;
+    --fs-lg: 1.5rem; --fs-xl: 1.875rem; --fs-2xl: 2.375rem; --fs-3xl: 3rem;
+    --fs-hero: clamp(2.25rem, 1.4rem + 2.6vw, 3.6rem);
+
+    --s-1: 0.25rem; --s-2: 0.5rem; --s-3: 0.75rem; --s-4: 1rem; --s-5: 1.5rem;
+    --s-6: 2rem; --s-7: 3rem; --s-8: 4rem; --s-9: 6rem; --s-10: 8rem;
+
+    /* Shape: soft and rounded, as in the mockup */
+    --r-sm: 8px;
+    --r-md: 14px;
+    --r-lg: 22px;
+    --r-pill: 999px;
+
+    --header-h: 72px;
+    --ease: cubic-bezier(.2, .7, .2, 1);
+    --t-fast: 160ms;
+    --t-med: 320ms;
+}
+
+/* ------------------------------------------------------------- base */
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+
+body {
+    margin: 0;
+    background: var(--c-page);
+    color: var(--c-ink);
+    font-family: var(--f-body);
+    font-size: var(--fs-base);
+    font-weight: 400;
+    line-height: 1.6;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+}
+
+img { max-width: 100%; height: auto; display: block; }
+
+a { color: var(--c-burgundy); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+a:hover { color: var(--c-burgundy-deep); }
+
+::selection { background: var(--c-blush); color: var(--c-burgundy-deep); }
+
+:focus-visible {
+    outline: 2px solid var(--c-burgundy);
+    outline-offset: 3px;
+    border-radius: var(--r-sm);
+}
+
+.skip-link {
+    position: absolute; left: var(--s-4); top: -100px; z-index: 2000;
+    background: var(--c-burgundy); color: var(--c-ivory); padding: var(--s-2) var(--s-4);
+}
+.skip-link:focus { top: var(--s-2); color: var(--c-ivory); }
+
+.site-main { min-height: 60vh; outline: none; }
+
+/* ------------------------------------------------------- typography */
+h1, h2, h3, .display {
+    font-family: var(--f-display);
+    font-weight: 500;
+    color: var(--c-burgundy);
+    letter-spacing: -0.01em;
+    line-height: 1.08;
+    margin: 0 0 var(--s-4);
+    font-optical-sizing: auto;
+}
+h1 { font-size: var(--fs-3xl); }
+h2 { font-size: var(--fs-2xl); }
+h3 { font-size: var(--fs-lg); line-height: 1.2; }
+h4, h5, h6 { font-family: var(--f-body); font-weight: 500; font-size: var(--fs-md); margin: 0 0 var(--s-3); }
+
+p { margin: 0 0 var(--s-4); max-width: 68ch; }
+
+.lead-text { font-size: var(--fs-md); line-height: 1.55; color: var(--c-ink); font-weight: 350; }
+.muted { color: var(--c-muted); }
+.small-text { font-size: var(--fs-sm); }
+
+/* ------------------------------------------------------------ layout */
+.container-xl { padding-left: clamp(1rem, 3vw, 2.5rem); padding-right: clamp(1rem, 3vw, 2.5rem); }
+
+.section { padding-block: clamp(3rem, 6vw, 6rem); }
+.section__head { display: flex; align-items: end; justify-content: space-between; gap: var(--s-5); margin-bottom: var(--s-6); }
+.section__head h2 { margin: 0; }
+.section__head p { margin: var(--s-2) 0 0; color: var(--c-muted); }
+.section--tint { background: var(--c-blush-soft); }
+
+/* A thin gold hairline used around section titles */
+.rule { border: 0; height: 1px; background: var(--c-gold); opacity: 0.7; margin: 0; }
+
+/* ----------------------------------------------------------- buttons */
+.btn-dia {
+    --btn-bg: transparent; --btn-fg: var(--c-burgundy); --btn-border: var(--c-burgundy);
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+    min-height: 46px; padding: 0 var(--s-6);
+    font: 500 var(--fs-sm)/1 var(--f-body); letter-spacing: 0.02em;
+    color: var(--btn-fg); background: var(--btn-bg);
+    border: 1px solid var(--btn-border); border-radius: var(--r-pill);
+    text-decoration: none; cursor: pointer; white-space: nowrap;
+    transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+.btn-dia:hover { --btn-bg: var(--c-burgundy); --btn-fg: var(--c-ivory); }
+.btn-dia--primary { --btn-bg: var(--c-burgundy); --btn-fg: var(--c-ivory); }
+.btn-dia--primary:hover { --btn-bg: var(--c-burgundy-deep); --btn-border: var(--c-burgundy-deep); --btn-fg: var(--c-ivory); }
+.btn-dia--light { --btn-fg: var(--c-ivory); --btn-border: var(--c-ivory); }
+.btn-dia--light:hover { --btn-bg: var(--c-ivory); --btn-fg: var(--c-burgundy); }
+.btn-dia--block { width: 100%; }
+.btn-dia--sm { min-height: 38px; padding: 0 var(--s-5); }
+.btn-dia .icon { width: 18px; height: 18px; }
+.btn-dia:disabled, .btn-dia[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
+
+.link-quiet {
+    color: var(--c-ink); text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
+    transition: background-size var(--t-med) var(--ease);
+}
+.link-quiet:hover { color: var(--c-burgundy); background-size: 100% 1px; }
+
+.icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+.icon-btn {
+    position: relative; display: inline-grid; place-items: center;
+    width: 44px; height: 44px; padding: 0; border: 0; background: none;
+    color: var(--c-ink); border-radius: 50%; cursor: pointer;
+    transition: color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+}
+.icon-btn:hover { color: var(--c-burgundy); background: var(--c-blush-soft); }
+
+.badge-count {
+    position: absolute; top: 5px; right: 3px; min-width: 18px; height: 18px; padding: 0 5px;
+    border-radius: 9px; background: var(--c-burgundy); color: var(--c-ivory);
+    font: 500 11px/18px var(--f-body); text-align: center;
+}
+.badge-count[hidden] { display: none; }
+
+/* ------------------------------------------------------------- forms */
+.field { display: grid; gap: var(--s-1); margin-bottom: var(--s-4); }
+.field label { font-size: var(--fs-sm); font-weight: 500; }
+.input {
+    width: 100%; min-height: 48px; padding: var(--s-2) var(--s-4);
+    font: inherit; color: var(--c-ink); background: var(--c-card);
+    border: 1px solid var(--c-line); border-radius: var(--r-pill);
+    transition: border-color var(--t-fast) var(--ease);
+}
+textarea.input { border-radius: var(--r-md); min-height: 110px; }
+.input:hover { border-color: var(--c-rose); }
+.input:focus { outline: none; border-color: var(--c-burgundy); box-shadow: 0 0 0 3px rgba(100, 31, 43, .12); }
+.input[aria-invalid="true"] { border-color: var(--c-danger); }
+.field__error { color: var(--c-danger); font-size: var(--fs-xs); min-height: 1em; }
+
+/* --------------------------------------------------- page states */
+.page-loading, .page-empty { padding: var(--s-9) var(--s-4); text-align: center; color: var(--c-muted); }
+
+.placeholder-page { padding-block: var(--s-9); text-align: center; }
+.placeholder-page p { margin-inline: auto; }
+
+/* ------------------------------------------------------------ motion */
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+}
+
+.place-center { place-items: center; }

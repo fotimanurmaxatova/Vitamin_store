@@ -1,71 +1,174 @@
-// Usage: npm run seed
-// Adds sample products and (optionally) an admin account. Safe to run again:
-// existing products (same name + brand) and the admin email are skipped.
+// Usage:
+//   npm run seed                 -> add/update the Dia.Beauty catalog and the admin account
+//   npm run seed -- --reset      -> also remove the old sample catalog (first time only)
 //
-// Admin account: set ADMIN_EMAIL and ADMIN_PASSWORD in the environment.
+// Safe to run again: categories are matched by slug, products by name + brand
+// (existing products get their prices and texts updated, stock is kept).
+// Admin account: set ADMIN_USERNAME, ADMIN_EMAIL and ADMIN_PASSWORD in the environment.
 require('dotenv').config();
 const bcrypt = require('bcryptjs');
 const pool = require('../config/db');
+const { CATEGORIES, SECTION_OF, DEFAULT_SETTINGS, PRODUCTS, toUzs, USD_RATE, RATE_DATE } = require('./catalog');
 
-// Only vitamins, supplements and OTC items - no prescription medicines.
-const PRODUCTS = [
-    ['Vitamins', 'Vitamin D3 5000 IU, 120 softgels', 'Nature Made', 'Supports bone, teeth and immune health.', 14.5, 40, 'USA'],
-    ['Vitamins', 'Vitamin C 1000 mg, 100 tablets', 'Nature Made', 'Daily antioxidant support.', 12.9, 35, 'USA'],
-    ['Vitamins', 'Multivitamin for Women, 90 tablets', 'Centrum', 'Complete multivitamin with minerals.', 18.0, 25, 'USA'],
-    ['Vitamins', 'B-Complex with Vitamin C, 100 capsules', 'NOW Foods', 'B vitamins for energy metabolism.', 13.4, 30, 'USA'],
-    ['Supplements', 'Omega-3 Fish Oil 1200 mg, 180 softgels', 'Nordic Naturals', 'EPA and DHA for heart and brain health.', 32.0, 20, 'USA'],
-    ['Supplements', 'Magnesium Glycinate 400 mg, 120 capsules', 'Doctor\'s Best', 'Highly absorbable magnesium.', 21.5, 18, 'USA'],
-    ['Supplements', 'Collagen Peptides Powder, 450 g', 'Vital Proteins', 'Unflavored collagen for skin and joints.', 29.9, 4, 'USA'],
-    ['Supplements', 'Probiotic 50 Billion CFU, 30 capsules', 'Garden of Life', 'Digestive and immune support.', 36.0, 12, 'USA'],
-    ['OTC Medicines', 'Ibuprofen 200 mg, 100 tablets', 'Advil', 'Pain and fever relief.', 11.0, 50, 'USA'],
-    ['OTC Medicines', 'Allergy Relief 10 mg, 90 tablets', 'Zyrtec', '24-hour allergy relief.', 24.0, 3, 'USA'],
-    ['OTC Medicines', 'Antacid Chewable Tablets, 96 count', 'Tums', 'Fast heartburn relief.', 7.5, 45, 'USA'],
-    ['Korean Skincare', 'Advanced Snail 96 Mucin Power Essence, 100 ml', 'COSRX', 'Hydrating essence for repair and glow.', 21.0, 30, 'Korea'],
-    ['Korean Skincare', 'Water Sleeping Mask, 70 ml', 'Laneige', 'Overnight hydrating mask.', 27.0, 22, 'Korea'],
-    ['Korean Skincare', 'Green Tea Seed Serum, 80 ml', 'Innisfree', 'Moisturizing serum with green tea.', 25.0, 15, 'Korea'],
-    ['Korean Skincare', 'Relief Sun SPF50+ PA++++, 50 ml', 'Beauty of Joseon', 'Lightweight daily sunscreen.', 16.5, 40, 'Korea'],
-    ['Korean Skincare', 'Heartleaf 77% Soothing Toner, 150 ml', 'Anua', 'Calming toner for sensitive skin.', 19.0, 28, 'Korea'],
-    ['Korean Makeup', 'Water Tint, shade 02 Coral', 'Peripera', 'Long-lasting glossy lip tint.', 9.5, 60, 'Korea'],
-    ['Korean Makeup', 'Cushion Foundation SPF50+, 15 g', 'Hera', 'Natural finish cushion foundation.', 38.0, 10, 'Korea'],
-    ['Korean Makeup', 'Dive-in Tint, shade 05', 'Romand', 'Juicy lip tint with a glossy finish.', 10.5, 0, 'Korea']
-];
+const OLD_TO_NEW = {
+    'Vitamins': 'vitamins', 'Supplements': 'vitamins', 'OTC Medicines': 'vitamins',
+    'Korean Skincare': 'skincare', 'Korean Makeup': 'makeup'
+};
+const sectionId = (ids, p) => ids[SECTION_OF[p.sub] || p.sub];
+
+// Moves every product of a removed subcategory to its top-level section and
+// deletes subcategories that are no longer part of the catalogue.
+const flattenCategories = async (client) => {
+    const keep = CATEGORIES.map((c) => c[0]);
+    await client.query(
+        `UPDATE products p SET category_id = c.parent_id
+         FROM categories c
+         WHERE p.category_id = c.id AND c.parent_id IS NOT NULL AND NOT (c.slug = ANY($1::text[]))`,
+        [keep]
+    );
+    const removed = await client.query(
+        `DELETE FROM categories c
+         WHERE c.slug IS NOT NULL AND NOT (c.slug = ANY($1::text[]))
+         AND NOT EXISTS (SELECT 1 FROM products p WHERE p.category_id = c.id)
+         AND NOT EXISTS (SELECT 1 FROM categories k WHERE k.parent_id = c.id)`,
+        [keep]
+    );
+    if (removed.rowCount) console.log(`Removed ${removed.rowCount} old subcategories`);
+};
+
+const upsertCategories = async (client) => {
+    const ids = {};
+    for (const [slug, name, description, parentSlug, sortOrder] of CATEGORIES) {
+        const parentId = parentSlug ? ids[parentSlug] : null;
+        const { rows } = await client.query(
+            `INSERT INTO categories (slug, name, description, parent_id, sort_order)
+             VALUES ($1, $2, $3, $4, $5)
+             ON CONFLICT (slug) DO UPDATE
+                SET name = EXCLUDED.name, description = EXCLUDED.description,
+                    parent_id = EXCLUDED.parent_id, sort_order = EXCLUDED.sort_order
+             RETURNING id`,
+            [slug, name, description, parentId, sortOrder]
+        );
+        ids[slug] = rows[0].id;
+    }
+    return ids;
+};
+
+// Removes the original demo products/categories (Nature Made, Advil, ...).
+const resetOldCatalog = async (client, ids) => {
+    const known = PRODUCTS.map((p) => `${p.brand}|${p.name}`);
+    const old = await client.query(
+        `SELECT p.id, c.name AS category,
+                EXISTS (SELECT 1 FROM order_items oi WHERE oi.product_id = p.id) AS has_orders
+         FROM products p JOIN categories c ON c.id = p.category_id
+         WHERE NOT (p.brand || '|' || p.name = ANY($1::text[]))`,
+        [known]
+    );
+    let deleted = 0; let archived = 0;
+    for (const row of old.rows) {
+        if (row.has_orders) {
+            // Keep order history: archive and move under the new parent category.
+            const target = ids[OLD_TO_NEW[row.category]] || ids.vitamins;
+            await client.query('UPDATE products SET is_active = FALSE, category_id = $1 WHERE id = $2', [target, row.id]);
+            archived += 1;
+        } else {
+            await client.query('DELETE FROM products WHERE id = $1', [row.id]);
+            deleted += 1;
+        }
+    }
+    const removed = await client.query(
+        `DELETE FROM categories c WHERE c.slug IS NULL
+         AND NOT EXISTS (SELECT 1 FROM products p WHERE p.category_id = c.id)`
+    );
+    console.log(`Old catalog: ${deleted} deleted, ${archived} archived, ${removed.rowCount} categories removed`);
+};
+
+const upsertProducts = async (client, ids) => {
+    let added = 0; let updated = 0;
+    for (const p of PRODUCTS) {
+        const values = [
+            sectionId(ids, p), p.name, p.brand, p.benefits, toUzs(p.usd), toUzs(p.compareUsd),
+            p.origin, p.image || null, Boolean(p.bestseller), Boolean(p.isNew),
+            p.usage, p.benefits, p.storage, p.shelf, p.volume || null
+        ];
+        const existing = await client.query('SELECT id FROM products WHERE name = $1 AND brand = $2', [p.name, p.brand]);
+        if (existing.rows.length) {
+            // Flags (bestseller/new) and stock are left alone: the admin may have changed them.
+            await client.query(
+                `UPDATE products SET category_id = $1, description = $2, price = $3, compare_at_price = $4,
+                    origin_country = $5,
+                    -- the shop's own photos (/assets/...) always win; links from brand sites only fill gaps
+                    image_url = CASE WHEN $6 LIKE '/assets/%' THEN $6 ELSE COALESCE(image_url, $6) END,
+                    usage_instructions = $7,
+                    benefits = $8, storage_conditions = $9, shelf_life = $10, volume = $11
+                 WHERE id = $12`,
+                [sectionId(ids, p), p.benefits, toUzs(p.usd), toUzs(p.compareUsd), p.origin, p.image || null,
+                    p.usage, p.benefits, p.storage, p.shelf, p.volume || null, existing.rows[0].id]
+            );
+            updated += 1;
+        } else {
+            await client.query(
+                `INSERT INTO products (category_id, name, brand, description, price, compare_at_price,
+                    origin_country, image_url, is_bestseller, is_new, usage_instructions, benefits,
+                    storage_conditions, shelf_life, volume, stock_quantity)
+                 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15, 10)`,
+                values
+            );
+            added += 1;
+        }
+    }
+    console.log(`Products: ${added} added, ${updated} updated (1 USD = ${USD_RATE} so'm, ${RATE_DATE})`);
+};
+
+const upsertAdmin = async (client) => {
+    const { ADMIN_USERNAME, ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
+    if (!ADMIN_USERNAME || !ADMIN_EMAIL || !ADMIN_PASSWORD) {
+        console.log('ADMIN_USERNAME / ADMIN_EMAIL / ADMIN_PASSWORD not set - admin account skipped');
+        return;
+    }
+    const hash = await bcrypt.hash(ADMIN_PASSWORD, 10);
+    const { rows } = await client.query(
+        `INSERT INTO users (full_name, username, email, password_hash, role)
+         VALUES ('Dia.Beauty Admin', LOWER($1), LOWER($2), $3, 'admin')
+         ON CONFLICT (email) DO UPDATE SET role = 'admin', username = LOWER($1), password_hash = $3
+         RETURNING id`,
+        [ADMIN_USERNAME, ADMIN_EMAIL, hash]
+    );
+    console.log(`Admin account ready: username "${ADMIN_USERNAME.toLowerCase()}" (user id ${rows[0].id})`);
+};
 
 (async () => {
+    let client;
     try {
-        const categories = await pool.query('SELECT id, name FROM categories');
-        const categoryId = Object.fromEntries(categories.rows.map((c) => [c.name, c.id]));
-
-        let added = 0;
-        for (const [cat, name, brand, description, price, stock, origin] of PRODUCTS) {
-            if (!categoryId[cat]) throw new Error(`Category "${cat}" is missing - run npm run db:init first`);
-            const result = await pool.query(
-                `INSERT INTO products (category_id, name, brand, description, price, stock_quantity, origin_country)
-                 SELECT $1::int, $2::varchar, $3::varchar, $4::text, $5::numeric, $6::int, $7::varchar
-                 WHERE NOT EXISTS (SELECT 1 FROM products WHERE name = $2 AND brand = $3)`,
-                [categoryId[cat], name, brand, description, price, stock, origin]
+        client = await pool.connect();
+        await client.query('BEGIN');
+        // first remove old subcategories (their names would clash with the new ones)
+        await flattenCategories(client);
+        const ids = await upsertCategories(client);
+        if (process.argv.includes('--reset')) await resetOldCatalog(client, ids);
+        await upsertProducts(client, ids);
+        await upsertAdmin(client);
+        // Upgrade the old one-line announcement to the three-part bar ("|" separates items)
+        await client.query(
+            `UPDATE site_settings SET value = $1
+             WHERE key = 'announcement' AND value IN ('', 'O‘zbekiston bo‘ylab yetkazib beramiz')`,
+            ['O‘zbekiston bo‘ylab yetkazib berish | Original mahsulotlar | Eng yaxshi versiyangiz uchun']
+        );
+        // Contact links: filled only where the admin has not set anything yet
+        for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
+            await client.query(
+                `INSERT INTO site_settings (key, value) VALUES ($1, $2)
+                 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value WHERE site_settings.value = ''`,
+                [key, value]
             );
-            added += result.rowCount;
         }
-        console.log(`Products added: ${added}`);
-
-        const { ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
-        if (ADMIN_EMAIL && ADMIN_PASSWORD) {
-            const hash = await bcrypt.hash(ADMIN_PASSWORD, 10);
-            const result = await pool.query(
-                `INSERT INTO users (full_name, email, password_hash, role)
-                 VALUES ('Store Admin', LOWER($1), $2, 'admin')
-                 ON CONFLICT (email) DO UPDATE SET role = 'admin'
-                 RETURNING id`,
-                [ADMIN_EMAIL, hash]
-            );
-            console.log(`Admin account ready (user id ${result.rows[0].id})`);
-        } else {
-            console.log('ADMIN_EMAIL / ADMIN_PASSWORD not set - admin account skipped');
-        }
+        await client.query('COMMIT');
     } catch (error) {
+        if (client) await client.query('ROLLBACK').catch(() => {});
         console.error('Seed failed:', error.message);
         process.exitCode = 1;
     } finally {
+        client?.release();
         await pool.end();
     }
 })();

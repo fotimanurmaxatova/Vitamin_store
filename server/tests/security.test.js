@@ -14,14 +14,14 @@ describe('Security configuration', () => {
 
     test('malformed JSON returns 400 with the standard error shape', async () => {
         const res = await request(app).post('/api/auth/login')
-            .set('Content-Type', 'application/json').send('{"email": ');
+            .set('Content-Type', 'application/json').send('{"username": ');
         expect(res.status).toBe(400);
         expect(res.body.status).toBe('error');
     });
 
     test('a body larger than 10kb is rejected with 413', async () => {
         const res = await request(app).post('/api/auth/login')
-            .send({ email: 'a@example.com', password: 'x'.repeat(20000) });
+            .send({ username: 'someone', password: 'x'.repeat(20000) });
         expect(res.status).toBe(413);
     });
 
@@ -34,8 +34,8 @@ describe('Security configuration', () => {
     test('SQL injection in the login form does not log anyone in', async () => {
         await createUser('victim@example.com');
         const res = await request(app).post('/api/auth/login')
-            .send({ email: "victim@example.com' OR '1'='1", password: "' OR '1'='1" });
-        expect(res.status).toBe(400); // fails email validation before reaching the database
+            .send({ username: "victim' OR '1'='1", password: "' OR '1'='1" });
+        expect(res.status).toBe(401); // the value is a bound parameter, so it matches no user
     });
 
     test('an expired token is rejected', async () => {

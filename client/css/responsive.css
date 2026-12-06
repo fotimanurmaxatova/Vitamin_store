@@ -1,0 +1,63 @@
+/* =====================================================================
+   Responsive rules (mobile matters most: most customers shop by phone)
+   ===================================================================== */
+
+/* Desktop: hamburger hidden */
+.header-bar__menu { display: none; }
+
+/* --------------------------------------------- laptop / tablet < 1200 */
+@media (max-width: 1199.98px) {
+    .main-nav { display: none; }
+    .header-bar__menu { display: inline-grid; }
+    .header-bar__menu { margin-left: -10px; }
+    .footer-top { grid-template-columns: 1.5fr 1fr 1fr; }
+    .footer-brand { grid-column: 1 / -1; }
+}
+
+/* ------------------------------------------------------ tablet < 992 */
+@media (max-width: 991.98px) {
+    .product-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .circles__list { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: var(--s-5); }
+    .hero__inner { grid-template-columns: 1fr; align-content: start; gap: 0; }
+    .hero__track { min-height: 0; display: grid; }
+    .hero__slide { position: relative; grid-area: 1 / 1; }
+    .hero__copy { padding-block: var(--s-6) var(--s-4); }
+    .hero__visual { height: auto; padding-bottom: var(--s-8); }
+    .hero__disc { width: min(78vw, 420px); }
+    .hero__photo { position: relative; inset: auto; aspect-ratio: 4 / 3; margin-inline: calc(-1 * clamp(1rem, 3vw, 2.5rem)); }
+    .promo { grid-template-columns: 1fr; }
+    .promo__products { padding-top: 0; }
+
+}
+
+/* ------------------------------------------------------ phone < 768 */
+@media (max-width: 767.98px) {
+    :root { --header-h: 64px; --fs-3xl: 2.4rem; --fs-2xl: 2rem; --fs-xl: 1.6rem; }
+    .brand { gap: 6px; }
+    .brand__mark { height: 26px; }
+    .brand__word { height: 17px; }
+    .site-header.is-scrolled .brand__mark { height: 24px; }
+    .site-header.is-scrolled .brand__word { height: 15px; }
+    .header-bar { gap: var(--s-2); }
+    .header-bar__end .hide-sm { display: none; }
+    .footer-top { grid-template-columns: 1fr 1fr; gap: var(--s-6) var(--s-5); padding-block: var(--s-7) var(--s-6); }
+    .footer-bottom { flex-direction: column; }
+    .footer-bottom ul { flex-wrap: wrap; gap: var(--s-3) var(--s-5); }
+    .hero__actions .btn-dia { flex: 1 1 auto; }
+    .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
+    .product-card { padding: var(--s-2); }
+    .product-card .btn-dia { padding: 0 var(--s-3); font-size: var(--fs-xs); }
+    .section__head { flex-direction: column; align-items: flex-start; }
+    .hero__arrows { display: none; }
+    .circles__list { gap: var(--s-3); }
+    .search-form__input { font-size: var(--fs-md); }
+    .search-form .btn-dia { display: none; }
+    .toast-region { left: var(--s-3); right: var(--s-3); }
+    .toast-dia { max-width: none; }
+}
+
+/* ------------------------------------------------- small phone < 380 */
+@media (max-width: 379.98px) {
+    .brand__mark { display: none; }
+    .icon-btn { width: 40px; height: 40px; }
+}

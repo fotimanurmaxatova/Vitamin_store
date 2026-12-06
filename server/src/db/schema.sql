@@ -71,11 +71,100 @@ CREATE INDEX IF NOT EXISTS idx_products_origin   ON products(origin_country);
 CREATE INDEX IF NOT EXISTS idx_orders_user       ON orders(user_id);
 CREATE INDEX IF NOT EXISTS idx_order_items_product ON order_items(product_id);
 
--- Starter categories
-INSERT INTO categories (name, description) VALUES
-    ('Vitamins',        'Vitamins and minerals from the USA'),
-    ('Supplements',     'Dietary supplements (BAD) from the USA'),
-    ('OTC Medicines',   'Over-the-counter products from the USA'),
-    ('Korean Skincare', 'Skincare products from Korea'),
-    ('Korean Makeup',   'Makeup products from Korea')
-ON CONFLICT (name) DO NOTHING;
+-- ---------------------------------------------------------------
+-- Dia.Beauty extensions (v2). Every statement is idempotent, so the
+-- same file upgrades an existing database and builds a new one.
+-- ---------------------------------------------------------------
+
+-- Login by username (existing rows keep NULL until they set one)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS username VARCHAR(30);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users (LOWER(username));
+
+-- Two-level category tree: parent (Vitaminlar) -> child (Minerallar)
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS parent_id  INTEGER REFERENCES categories(id) ON DELETE RESTRICT;
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS slug       VARCHAR(60);
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 0;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_categories_slug ON categories (slug);
+CREATE INDEX IF NOT EXISTS idx_categories_parent ON categories (parent_id);
+
+-- Product details, merchandising flags and sale price
+ALTER TABLE products ADD COLUMN IF NOT EXISTS compare_at_price   NUMERIC(12,2);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS is_bestseller      BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS is_new             BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS usage_instructions TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS benefits           TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS storage_conditions TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS shelf_life         VARCHAR(200);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS volume             VARCHAR(60);
+-- Prices are stored in UZS, which needs more digits than the original NUMERIC(10,2)
+ALTER TABLE products    ALTER COLUMN price        TYPE NUMERIC(12,2);
+ALTER TABLE orders      ALTER COLUMN total_amount TYPE NUMERIC(14,2);
+ALTER TABLE order_items ALTER COLUMN unit_price   TYPE NUMERIC(12,2);
+DO $$ BEGIN
+    ALTER TABLE products ADD CONSTRAINT products_compare_price_check
+        CHECK (compare_at_price IS NULL OR compare_at_price > price);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+CREATE INDEX IF NOT EXISTS idx_products_brand ON products (LOWER(brand));
+
+-- 6. payment_cards: simulated wallet. Only the last 4 digits are stored;
+-- the full card number and CVV never reach the database.
+CREATE TABLE IF NOT EXISTS payment_cards (
+    id           SERIAL PRIMARY KEY,
+    user_id      INTEGER       NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    holder_name  VARCHAR(100)  NOT NULL,
+    card_type    VARCHAR(20)   NOT NULL,
+    last4        CHAR(4)       NOT NULL,
+    expiry_month SMALLINT      NOT NULL,
+    expiry_year  SMALLINT      NOT NULL,
+    balance      NUMERIC(14,2) NOT NULL DEFAULT 0,
+    created_at   TIMESTAMP     NOT NULL DEFAULT NOW(),
+    CONSTRAINT cards_type_check    CHECK (card_type IN ('Uzcard', 'Humo', 'Visa', 'Mastercard')),
+    CONSTRAINT cards_last4_check   CHECK (last4 ~ '^[0-9]{4}$'),
+    CONSTRAINT cards_month_check   CHECK (expiry_month BETWEEN 1 AND 12),
+    CONSTRAINT cards_balance_check CHECK (balance >= 0)
+);
+CREATE INDEX IF NOT EXISTS idx_cards_user ON payment_cards (user_id);
+
+-- Delivery details and the card used for payment
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS region  VARCHAR(60);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS city    VARCHAR(80);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS notes   VARCHAR(500);
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS card_id INTEGER REFERENCES payment_cards(id) ON DELETE SET NULL;
+
+-- 7. wishlist_items (junction table: users <-> products)
+CREATE TABLE IF NOT EXISTS wishlist_items (
+    user_id    INTEGER   NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    product_id INTEGER   NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (user_id, product_id)
+);
+
+-- 8. site_settings: key/value pairs the admin edits (contacts, banner text)
+CREATE TABLE IF NOT EXISTS site_settings (
+    key        VARCHAR(50) PRIMARY KEY,
+    value      TEXT        NOT NULL DEFAULT '',
+    updated_at TIMESTAMP   NOT NULL DEFAULT NOW()
+);
+INSERT INTO site_settings (key, value) VALUES
+    ('telegram_username', ''),
+    ('telegram_channel',  ''),
+    ('instagram',         ''),
+    ('phone',             ''),
+    ('email',             ''),
+    ('address',           'Toshkent, O‘zbekiston'),
+    ('working_hours',     ''),
+    ('announcement',      'O‘zbekiston bo‘ylab yetkazib berish | Original mahsulotlar | Eng yaxshi versiyangiz uchun'),
+    ('delivery_info',     ''),
+    ('return_policy',     '')
+ON CONFLICT (key) DO NOTHING;
+
+-- 9. contact_messages: questions sent from the contact page
+CREATE TABLE IF NOT EXISTS contact_messages (
+    id         SERIAL PRIMARY KEY,
+    user_id    INTEGER      REFERENCES users(id) ON DELETE SET NULL,
+    name       VARCHAR(100) NOT NULL,
+    contact    VARCHAR(150) NOT NULL,
+    message    TEXT         NOT NULL,
+    is_read    BOOLEAN      NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP    NOT NULL DEFAULT NOW()
+);

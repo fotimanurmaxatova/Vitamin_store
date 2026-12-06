@@ -9,6 +9,12 @@ const adminRoutes = require('./routes/adminRoutes');
 const categoryRoutes = require('./routes/categoryRoutes');
 const productRoutes = require('./routes/productRoutes');
 const orderRoutes = require('./routes/orderRoutes');
+const cardRoutes = require('./routes/cardRoutes');
+const wishlistRoutes = require('./routes/wishlistRoutes');
+const settingsController = require('./controllers/settingsController');
+const contactController = require('./controllers/contactController');
+const { contactRules } = require('./middleware/validators');
+const { checkValidation } = require('./middleware/validate');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
@@ -27,6 +33,7 @@ app.use(helmet({
             scriptSrc: ["'self'"],
             styleSrc: ["'self'"],
             imgSrc: ["'self'", 'data:', 'https:'],
+            fontSrc: ["'self'"],
             connectSrc: ["'self'"],
             objectSrc: ["'none'"],
             frameAncestors: ["'none'"],
@@ -80,6 +87,16 @@ const authLimiter = rateLimit({
     message: { status: 'error', message: 'Too many login attempts, please try again in 15 minutes' }
 });
 
+// The public contact form is limited separately to stop spam.
+const contactLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    skip: () => isTest,
+    message: { status: 'error', message: 'Too many messages, please try again in 15 minutes' }
+});
+
 app.use('/api', apiLimiter);
 
 // --- API routes ---
@@ -104,11 +121,20 @@ app.use('/api/categories', categoryRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/cards', cardRoutes);
+app.use('/api/wishlist', wishlistRoutes);
+app.get('/api/settings', settingsController.get);
+app.post('/api/contact', contactLimiter, contactRules, checkValidation, contactController.create);
 
 // Unknown /api routes return JSON 404 (not the HTML front page).
 app.use('/api', notFound);
 
 // --- Static frontend ---
+// Bootstrap is served from node_modules, so no CDN is needed (CSP stays 'self').
+app.use('/vendor/bootstrap', express.static(
+    path.join(path.dirname(require.resolve('bootstrap/package.json')), 'dist'),
+    { maxAge: process.env.NODE_ENV === 'production' ? '7d' : 0 }
+));
 app.use(express.static(path.join(__dirname, '..', '..', 'client'), {
     extensions: ['html'],
     maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0

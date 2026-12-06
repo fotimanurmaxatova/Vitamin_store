@@ -126,3 +126,59 @@ describe('Products - admin CRUD', () => {
         expect((await request(app).get(`/api/products/${created.id}`)).status).toBe(404);
     });
 });
+
+describe('Dia.Beauty catalog features', () => {
+    let token, parent, child, sale;
+    beforeAll(async () => {
+        const boss = await createUser('catalog-admin@example.com', 'admin');
+        token = boss.token;
+        parent = (await request(app).post('/api/categories').set(bearer(token))
+            .send({ name: 'Skincare', slug: 'skincare' })).body.data;
+        child = (await request(app).post('/api/categories').set(bearer(token))
+            .send({ name: 'Tonerlar', slug: 'toners', parent_id: parent.id })).body.data;
+        await createProduct(token, child.id, { name: 'Heartleaf Toner', brand: 'Anua', price: 277000, is_bestseller: true });
+        sale = await createProduct(token, child.id, { name: 'Centella Ampoule', brand: 'SKIN1004', price: 239000, compare_at_price: 266000 });
+    });
+
+    test('a third category level is refused', async () => {
+        const res = await request(app).post('/api/categories').set(bearer(token))
+            .send({ name: 'Too deep', parent_id: child.id });
+        expect(res.status).toBe(400);
+    });
+
+    test('filtering by a parent slug includes products of its children', async () => {
+        const res = await request(app).get('/api/products?category=skincare');
+        expect(res.body.data.map((p) => p.name).sort()).toEqual(['Centella Ampoule', 'Heartleaf Toner']);
+        expect(res.body.data[0].parent_category_slug).toBe('skincare');
+    });
+
+    test('brand, on_sale and bestseller filters work', async () => {
+        expect((await request(app).get('/api/products?brand=anua')).body.data).toHaveLength(1);
+        expect((await request(app).get('/api/products?brand=Anua,SKIN1004')).body.data).toHaveLength(2);
+        const onSale = (await request(app).get('/api/products?on_sale=true')).body.data;
+        expect(onSale.map((p) => p.id)).toEqual([sale.id]);
+        expect(onSale[0].compare_at_price).toBe(266000);
+        expect((await request(app).get('/api/products?bestseller=true')).body.data[0].name).toBe('Heartleaf Toner');
+    });
+
+    test('brands endpoint lists brands with counts', async () => {
+        const res = await request(app).get('/api/products/brands?category=skincare');
+        expect(res.body.data).toEqual([{ name: 'Anua', product_count: 1 }, { name: 'SKIN1004', product_count: 1 }]);
+    });
+
+    test('tree=true nests subcategories', async () => {
+        const res = await request(app).get('/api/categories?tree=true');
+        const skincare = res.body.data.find((c) => c.slug === 'skincare');
+        expect(skincare.children.map((c) => c.slug)).toEqual(['toners']);
+        expect(skincare.product_count).toBe(2);
+    });
+
+    test('compare_at_price lower than price is rejected', async () => {
+        const res = await request(app).put(`/api/products/${sale.id}`).set(bearer(token)).send({ compare_at_price: 1000 });
+        expect(res.status).toBe(400);
+    });
+
+    test('sort=popular is accepted', async () => {
+        expect((await request(app).get('/api/products?sort=popular')).status).toBe(200);
+    });
+});

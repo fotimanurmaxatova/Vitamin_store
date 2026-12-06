@@ -3,12 +3,15 @@ const { request, app, pool, resetDb, createUser, bearer, PASSWORD } = require('.
 beforeAll(resetDb);
 afterAll(() => pool.end());
 
+const ali = { full_name: 'Ali Valiyev', username: 'ali_v', email: 'ali@example.com', phone: '+998 90 123 45 67', password: PASSWORD };
+
 describe('POST /api/auth/register', () => {
     test('creates a customer and never returns the password hash', async () => {
-        const res = await request(app).post('/api/auth/register')
-            .send({ full_name: 'Ali Valiyev', email: 'ali@example.com', password: PASSWORD });
+        const res = await request(app).post('/api/auth/register').send(ali);
         expect(res.status).toBe(201);
         expect(res.body.user.role).toBe('customer');
+        expect(res.body.user.username).toBe('ali_v');
+        expect(res.body.user.phone).toBe('+998901234567'); // spaces removed
         expect(res.body.user.password_hash).toBeUndefined();
     });
 
@@ -19,16 +22,27 @@ describe('POST /api/auth/register', () => {
     });
 
     test('rejects a duplicate email with 409', async () => {
-        const res = await request(app).post('/api/auth/register')
-            .send({ full_name: 'Ali', email: 'ali@example.com', password: PASSWORD });
+        const res = await request(app).post('/api/auth/register').send({ ...ali, username: 'other_name' });
         expect(res.status).toBe(409);
+        expect(res.body.errors[0].field).toBe('email');
+    });
+
+    test('rejects a duplicate username (case-insensitive) with 409', async () => {
+        const res = await request(app).post('/api/auth/register')
+            .send({ ...ali, username: 'ALI_V', email: 'ali2@example.com' });
+        expect(res.status).toBe(409);
+        expect(res.body.errors[0].field).toBe('username');
     });
 
     test.each([
-        ['invalid email', { full_name: 'A', email: 'not-an-email', password: PASSWORD }],
-        ['short password', { full_name: 'A', email: 'a@example.com', password: 'Ab1' }],
-        ['password without a number', { full_name: 'A', email: 'a@example.com', password: 'onlyletters' }],
-        ['missing full_name', { email: 'a@example.com', password: PASSWORD }]
+        ['invalid email', { ...ali, username: 'x_one', email: 'not-an-email' }],
+        ['short password', { ...ali, username: 'x_two', email: 'a@example.com', password: 'Ab1' }],
+        ['password without a number', { ...ali, username: 'x_three', email: 'a@example.com', password: 'onlyletters' }],
+        ['missing full_name', { ...ali, username: 'x_four', email: 'a@example.com', full_name: undefined }],
+        ['username with spaces', { ...ali, username: 'bad name', email: 'a@example.com' }],
+        ['too short username', { ...ali, username: 'ab', email: 'a@example.com' }],
+        ['non-Uzbek phone', { ...ali, username: 'x_five', email: 'a@example.com', phone: '+1 202 555 0100' }],
+        ['missing phone', { ...ali, username: 'x_six', email: 'a@example.com', phone: undefined }]
     ])('rejects %s with 400', async (_name, body) => {
         const res = await request(app).post('/api/auth/register').send(body);
         expect(res.status).toBe(400);
@@ -37,28 +51,48 @@ describe('POST /api/auth/register', () => {
 
     test('ignores a role sent by the client (mass assignment)', async () => {
         const res = await request(app).post('/api/auth/register')
-            .send({ full_name: 'Evil', email: 'evil@example.com', password: PASSWORD, role: 'admin' });
+            .send({ ...ali, username: 'evil', email: 'evil@example.com', role: 'admin' });
         expect(res.status).toBe(201);
         expect(res.body.user.role).toBe('customer');
     });
 });
 
 describe('POST /api/auth/login', () => {
-    test('returns a token for correct credentials', async () => {
-        const res = await request(app).post('/api/auth/login')
-            .send({ email: 'ali@example.com', password: PASSWORD });
+    test('returns a token for correct username and password', async () => {
+        const res = await request(app).post('/api/auth/login').send({ username: 'ali_v', password: PASSWORD });
         expect(res.status).toBe(200);
         expect(typeof res.body.token).toBe('string');
+        expect(res.body.user.username).toBe('ali_v');
     });
 
-    test('wrong password and unknown email give the same 401 message', async () => {
-        const wrong = await request(app).post('/api/auth/login')
-            .send({ email: 'ali@example.com', password: 'WrongPass1' });
-        const unknown = await request(app).post('/api/auth/login')
-            .send({ email: 'nobody@example.com', password: PASSWORD });
+    test('username is case-insensitive', async () => {
+        const res = await request(app).post('/api/auth/login').send({ username: 'Ali_V', password: PASSWORD });
+        expect(res.status).toBe(200);
+    });
+
+    test('login by email is not accepted', async () => {
+        const res = await request(app).post('/api/auth/login').send({ email: 'ali@example.com', password: PASSWORD });
+        expect(res.status).toBe(400);
+    });
+
+    test('wrong password and unknown username give the same 401 message', async () => {
+        const wrong = await request(app).post('/api/auth/login').send({ username: 'ali_v', password: 'WrongPass1' });
+        const unknown = await request(app).post('/api/auth/login').send({ username: 'nobody', password: PASSWORD });
         expect(wrong.status).toBe(401);
         expect(unknown.status).toBe(401);
         expect(wrong.body.message).toBe(unknown.body.message);
+    });
+});
+
+describe('PATCH /api/auth/me', () => {
+    test('updates name and phone but not role', async () => {
+        const { token } = await createUser('profile@example.com');
+        const res = await request(app).patch('/api/auth/me').set(bearer(token))
+            .send({ full_name: 'New Name', phone: '+998 93 000 00 00', role: 'admin' });
+        expect(res.status).toBe(200);
+        expect(res.body.user.full_name).toBe('New Name');
+        expect(res.body.user.phone).toBe('+998930000000');
+        expect(res.body.user.role).toBe('customer');
     });
 });
 

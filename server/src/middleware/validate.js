@@ -1,10 +1,18 @@
 const { body, validationResult } = require('express-validator');
 
+const USERNAME_RE = /^[a-z0-9_.]{3,30}$/;
+const UZ_PHONE_RE = /^\+998\d{9}$/;
+
 const validateRegister = [
     body('full_name')
         .trim()
         .notEmpty().withMessage('Full name is required')
         .isLength({ max: 100 }).withMessage('Full name must not exceed 100 characters'),
+
+    body('username')
+        .trim()
+        .toLowerCase()
+        .matches(USERNAME_RE).withMessage('Username must be 3-30 characters: letters, numbers, "_" or "."'),
 
     body('email')
         .trim()
@@ -19,16 +27,18 @@ const validateRegister = [
         .matches(/[A-Za-z]/).withMessage('Password must contain at least one letter')
         .matches(/\d/).withMessage('Password must contain at least one number'),
 
+    // Uzbekistan mobile number: +998 and 9 digits (spaces/dashes are removed first)
     body('phone')
-        .optional({ values: 'falsy' })
-        .isLength({ max: 20 }).withMessage('Phone must not exceed 20 characters')
+        .customSanitizer((v) => (typeof v === 'string' ? v.replace(/[\s()-]/g, '') : v))
+        .matches(UZ_PHONE_RE).withMessage('Phone must be in the format +998XXXXXXXXX')
 ];
 
 const validateLogin = [
-    body('email')
+    body('username')
         .trim()
-        .isEmail().withMessage('A valid email is required')
-        .normalizeEmail({ gmail_remove_dots: false, gmail_remove_subaddress: false }),
+        .toLowerCase()
+        .notEmpty().withMessage('Username is required')
+        .isLength({ max: 30 }).withMessage('Username must not exceed 30 characters'),
 
     body('password')
         .notEmpty().withMessage('Password is required')
@@ -52,6 +62,8 @@ const checkValidation = (req, res, next) => {
 };
 
 module.exports = {
+    USERNAME_RE,
+    UZ_PHONE_RE,
     validateRegister,
     validateLogin,
     checkValidation
