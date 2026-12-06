@@ -135,9 +135,17 @@ app.use('/vendor/bootstrap', express.static(
     path.join(path.dirname(require.resolve('bootstrap/package.json')), 'dist'),
     { maxAge: process.env.NODE_ENV === 'production' ? '7d' : 0 }
 ));
+// HTML, JS and CSS are revalidated on every load (ETag, a quick 304 when nothing changed),
+// so a new deploy reaches visitors at once and old and new JS modules are never mixed.
+// Images and fonts rarely change and are cached for a day.
+const isProd = process.env.NODE_ENV === 'production';
 app.use(express.static(path.join(__dirname, '..', '..', 'client'), {
     extensions: ['html'],
-    maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0
+    setHeaders: (res, filePath) => {
+        res.setHeader('Cache-Control', /\.(html|js|css)$/.test(filePath) || !isProd
+            ? 'no-cache'
+            : 'public, max-age=86400');
+    }
 }));
 
 app.use(notFound);

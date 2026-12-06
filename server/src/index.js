@@ -8,6 +8,11 @@ if (missing.length > 0) {
     process.exit(1);
 }
 
+// A short JWT secret can be guessed, and then anyone could forge an admin token.
+if (process.env.NODE_ENV === 'production' && process.env.JWT_SECRET.length < 32) {
+    console.warn('*** JWT_SECRET is shorter than 32 characters. Generate a long one:  node -e "console.log(require(\'crypto\').randomBytes(48).toString(\'hex\'))"  ***');
+}
+
 const app = require('./app');
 const pool = require('./config/db');
 
