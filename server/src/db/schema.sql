@@ -80,6 +80,11 @@ CREATE INDEX IF NOT EXISTS idx_order_items_product ON order_items(product_id);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS username VARCHAR(30);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users (LOWER(username));
 
+-- Saved delivery address (filled when the customer chooses "save as my address")
+ALTER TABLE users ADD COLUMN IF NOT EXISTS default_region  VARCHAR(60);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS default_city    VARCHAR(80);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS default_address VARCHAR(250);
+
 -- Two-level category tree: parent (Vitaminlar) -> child (Minerallar)
 ALTER TABLE categories ADD COLUMN IF NOT EXISTS parent_id  INTEGER REFERENCES categories(id) ON DELETE RESTRICT;
 ALTER TABLE categories ADD COLUMN IF NOT EXISTS slug       VARCHAR(60);

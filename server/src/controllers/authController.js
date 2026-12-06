@@ -105,7 +105,8 @@ const login = async (req, res, next) => {
 const getMe = async (req, res, next) => {
     try {
         const result = await pool.query(
-            `SELECT id, full_name, username, email, phone, role, created_at
+            `SELECT id, full_name, username, email, phone, role, created_at,
+                    default_region, default_city, default_address
              FROM users
              WHERE id = $1`,
             [req.user.id]
@@ -128,15 +129,32 @@ const getMe = async (req, res, next) => {
 };
 
 // PATCH /api/auth/me - customers may change their name and phone
+const PROFILE_COLUMNS = `id, full_name, username, email, phone, role, created_at,
+                         default_region, default_city, default_address`;
+
+// PATCH /api/auth/me - customers may change their name, phone and saved address.
+// Only fields that were sent are changed; "" clears an address field.
 const updateMe = async (req, res, next) => {
     try {
-        const { full_name: fullName, phone } = req.body;
-        const result = await pool.query(
-            `UPDATE users SET full_name = COALESCE($1, full_name), phone = COALESCE($2, phone)
-             WHERE id = $3
-             RETURNING id, full_name, username, email, phone, role, created_at`,
-            [fullName ?? null, phone ?? null, req.user.id]
-        );
+        const sets = [];
+        const params = [];
+        const set = (column, value) => { params.push(value); sets.push(`${column} = $${params.length}`); };
+        if (req.body.full_name !== undefined) set('full_name', req.body.full_name);
+        if (req.body.phone !== undefined) set('phone', req.body.phone);
+        ['default_region', 'default_city', 'default_address'].forEach((key) => {
+            if (req.body[key] !== undefined) set(key, req.body[key] || null);
+        });
+
+        let result;
+        if (sets.length) {
+            params.push(req.user.id);
+            result = await pool.query(
+                `UPDATE users SET ${sets.join(', ')} WHERE id = $${params.length} RETURNING ${PROFILE_COLUMNS}`,
+                params
+            );
+        } else {
+            result = await pool.query(`SELECT ${PROFILE_COLUMNS} FROM users WHERE id = $1`, [req.user.id]);
+        }
         if (result.rows.length === 0) {
             return res.status(404).json({ status: 'error', message: 'User not found' });
         }

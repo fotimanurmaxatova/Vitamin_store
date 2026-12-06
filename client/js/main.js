@@ -11,6 +11,7 @@ import { renderHome } from './pages/home.js';
 import { renderShop } from './pages/shop.js';
 import { renderProduct } from './pages/product.js';
 import { renderCartPage } from './pages/cart.js';
+import { renderCheckout } from './pages/checkout.js';
 import { renderLogin, renderRegister } from './pages/auth.js';
 import { renderAccount } from './pages/account.js';
 import { renderAbout, renderContact, renderFaq, renderWishlist, renderSuccess } from './pages/info.js';
@@ -84,8 +85,7 @@ async function boot() {
     route('/contact', renderContact);
     route('/faq', renderFaq);
     route('/order-success', renderSuccess);
-    // built in the next phase
-    route('/checkout', renderSoon(t('cart.checkout')));
+    route('/checkout', renderCheckout);
     ['delivery', 'returns', 'privacy', 'terms'].forEach((p) => route(`/${p}`, renderSoon(t(`footer.${p}`))));
     setNotFound(renderNotFound);
 

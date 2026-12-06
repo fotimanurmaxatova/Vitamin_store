@@ -331,3 +331,62 @@
 .shop-tabs .chip { font-weight: 500; }
 
 @media (max-width: 991.98px) { .section-cards { grid-template-columns: 1fr; } }
+
+/* ------------------------------------------------ checkout */
+.checkout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); gap: var(--s-5); align-items: start; padding-bottom: var(--s-7); }
+.checkout__main { display: grid; gap: var(--s-5); }
+.checkout__summary { position: sticky; top: calc(var(--header-h) + var(--s-4)); }
+select.input { appearance: auto; padding-right: var(--s-4); }
+
+.card-options { display: grid; gap: var(--s-3); border: 0; margin: 0 0 var(--s-4); padding: 0; }
+.card-option {
+    display: flex; align-items: center; gap: var(--s-3); cursor: pointer;
+    padding: var(--s-3) var(--s-4); border: 1px solid var(--c-line); border-radius: var(--r-md); background: var(--c-white);
+}
+.card-option:has(input:checked) { border-color: var(--c-burgundy); box-shadow: 0 0 0 2px rgba(92, 34, 44, .12); }
+.card-option input { width: 18px; height: 18px; accent-color: var(--c-burgundy); }
+.card-option__body { display: grid; flex: 1; }
+.card-option__body small { color: var(--c-muted); }
+.card-option__balance { font-weight: 600; }
+.card-option.is-low .card-option__balance { color: var(--c-danger); }
+.card-topup { margin: -4px 0 var(--s-2); padding: var(--s-3) var(--s-4); background: #FBE9E9; border-radius: var(--r-sm); }
+.card-topup .input { max-width: 200px; min-height: 38px; }
+
+.add-card > summary { list-style: none; display: inline-flex; }
+.add-card > summary::-webkit-details-marker { display: none; }
+.add-card[open] > summary { margin-bottom: var(--s-4); }
+.add-card__body { border-top: 1px solid var(--c-line); padding-top: var(--s-4); }
+.card-form .input-icon .card-form__type { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-size: var(--fs-xs); font-weight: 600; color: var(--c-burgundy); }
+.form-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.mini-lines { list-style: none; margin: 0 0 var(--s-4); padding: 0; display: grid; gap: var(--s-3); }
+.mini-lines li { display: grid; grid-template-columns: 56px 1fr auto; gap: var(--s-3); align-items: center; font-size: var(--fs-sm); }
+.mini-lines__img { position: relative; width: 56px; height: 56px; border-radius: var(--r-sm); background: var(--c-blush-soft); }
+.mini-lines__img img { width: 100%; height: 100%; object-fit: contain; }
+.mini-lines__img b { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; border-radius: 10px; background: var(--c-burgundy); color: #fff; font-size: 11px; display: grid; place-items: center; }
+.mini-lines__name small { display: block; font-weight: 600; }
+
+/* account orders + cards */
+.order > summary { list-style: none; cursor: pointer; }
+.order > summary::-webkit-details-marker { display: none; }
+.order + .order { border-top: 1px solid var(--c-line); }
+.order .order-row { border-bottom: 0; }
+.order__body { padding: 0 0 var(--s-4); }
+.order__items { list-style: none; margin: 0 0 var(--s-3); padding: var(--s-3); background: var(--c-blush-soft); border-radius: var(--r-sm); display: grid; gap: 4px; font-size: var(--fs-sm); }
+.order__items li { display: flex; justify-content: space-between; gap: var(--s-3); }
+.pay-card__actions { display: flex; gap: var(--s-2); margin: -4px 0 var(--s-4); }
+.pay-card__actions .input { max-width: 180px; min-height: 38px; }
+
+@media (max-width: 991.98px) {
+    .checkout { grid-template-columns: 1fr; }
+    .checkout__summary { position: static; }
+}
+@media (max-width: 575.98px) { .form-grid--3 { grid-template-columns: 1fr; } .pay-card__actions { flex-wrap: wrap; } }
+
+/* saved delivery address on checkout */
+.saved-address { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-4); border: 1px solid var(--c-burgundy); border-radius: var(--r-md); background: var(--c-white); }
+.saved-address[hidden] { display: none; }
+.saved-address > div { display: grid; flex: 1; gap: 2px; }
+.saved-address__icon { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--c-blush); color: var(--c-burgundy); display: grid; place-items: center; }
+.account__art { aspect-ratio: 832 / 1248; }
+@media (max-width: 575.98px) { .saved-address { flex-wrap: wrap; } }

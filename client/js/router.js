@@ -18,7 +18,11 @@ let current = 0;
 async function resolve() {
     const { path, query } = parseHash();
     const render = routes.get(path) || notFound;
-    const main = document.getElementById('main');
+    // A fresh <main> for every page: listeners a page added to the old one
+    // (clicks, changes) are dropped instead of piling up on each visit.
+    const old = document.getElementById('main');
+    const main = old.cloneNode(false);
+    old.replaceWith(main);
     const token = ++current;   // ignore a slow page if the user already navigated away
     onChange(path, query);
     try {

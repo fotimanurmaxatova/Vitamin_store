@@ -168,7 +168,14 @@ const profileRules = [
         .isLength({ max: 100 }).withMessage('Full name must not exceed 100 characters'),
     body('phone').optional()
         .customSanitizer((v) => (typeof v === 'string' ? v.replace(/[\s()-]/g, '') : v))
-        .matches(/^\+998\d{9}$/).withMessage('Phone must be in the format +998XXXXXXXXX')
+        .matches(/^\+998\d{9}$/).withMessage('Phone must be in the format +998XXXXXXXXX'),
+    // saved delivery address; an empty string clears the field
+    body('default_region').optional({ values: 'null' }).isString().trim().isLength({ max: 60 })
+        .withMessage('Region must not exceed 60 characters'),
+    body('default_city').optional({ values: 'null' }).isString().trim().isLength({ max: 80 })
+        .withMessage('City must not exceed 80 characters'),
+    body('default_address').optional({ values: 'null' }).isString().trim().isLength({ max: 250 })
+        .withMessage('Address must not exceed 250 characters')
 ];
 
 const orderStatusRules = [

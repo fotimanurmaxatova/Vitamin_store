@@ -8,6 +8,8 @@ import { wishlist } from '../store.js';
 import { getProducts } from '../catalog.js';
 import { renderGrid, bindProductActions } from '../components/productCard.js';
 import { toast } from '../components/toast.js';
+import { cardFormHtml, bindCardForm } from '../components/cardForm.js';
+import { REGIONS } from './checkout.js';
 
 const TABS = [
     { id: 'profile', label: 'account.profile', icon: 'user' },
@@ -84,9 +86,22 @@ async function profileTab(area, isCurrent) {
             <div class="field"><label for="p-phone">${t('auth.phone')}</label>
                 <input class="input" id="p-phone" name="phone" type="tel" value="${esc(user.phone || '')}" autocomplete="tel" aria-describedby="p-phone-err">
                 <span class="field__error" id="p-phone-err"></span></div>
+            <h3 class="mt-4">${t('account.address')}</h3>
+            <p class="small-text muted">${t('account.addressHint')}</p>
+            <div class="form-grid">
+                <div class="field"><label for="p-region">${t('checkout.region')}</label>
+                    <select class="input" id="p-region" name="default_region">
+                        <option value="">${t('checkout.regionPick')}</option>
+                        ${REGIONS.map((r) => `<option ${r === user.default_region ? 'selected' : ''}>${r}</option>`).join('')}
+                    </select></div>
+                <div class="field"><label for="p-city">${t('checkout.city')}</label>
+                    <input class="input" id="p-city" name="default_city" maxlength="80" value="${esc(user.default_city || '')}" autocomplete="address-level2"></div>
+                <div class="field field--full"><label for="p-address">${t('checkout.address')}</label>
+                    <input class="input" id="p-address" name="default_address" maxlength="250" value="${esc(user.default_address || '')}" autocomplete="street-address"></div>
+            </div>
             <button class="btn-dia btn-dia--primary" type="submit">${t('account.save')}</button>
         </form>
-        <div class="account__art"><img src="/assets/images/panel-cream.jpg" alt="" loading="lazy"></div>`;
+        <div class="account__art"><img src="/assets/images/account-flatlay.jpg" alt="" loading="lazy" width="832" height="1248"></div>`;
 
     const form = qs('#profile-form', area);
     form.addEventListener('submit', async (e) => {
@@ -98,7 +113,13 @@ async function profileTab(area, isCurrent) {
         }
         form.phone.setAttribute('aria-invalid', 'false'); err.textContent = '';
         try {
-            const res = await api.updateMe({ full_name: form.full_name.value.trim(), ...(phone ? { phone } : {}) });
+            const res = await api.updateMe({
+                full_name: form.full_name.value.trim(),
+                ...(phone ? { phone } : {}),
+                default_region: form.default_region.value,
+                default_city: form.default_city.value.trim(),
+                default_address: form.default_address.value.trim()
+            });
             session.setUser({ ...session.user, ...res.user });
             toast(t('account.saved'));
         } catch (error) { toast(error.message, { type: 'error' }); }
@@ -113,13 +134,35 @@ async function ordersTab(area, isCurrent) {
             <a class="btn-dia btn-dia--primary" href="#/shop">${t('cart.continue')}</a></div>`;
         return;
     }
-    area.innerHTML = `<div class="panel">${data.map((o) => `
-        <div class="order-row">
-            <strong>#${o.id}</strong>
-            <span class="muted">${formatDate(o.created_at)}, ${o.items?.length || 0} ta mahsulot</span>
-            ${statusPill(o.status)}
-            <strong>${formatSom(o.total_amount)}</strong>
-        </div>`).join('')}</div>`;
+    area.innerHTML = `<div class="panel orders">${data.map((o) => `
+        <details class="order">
+            <summary class="order-row">
+                <strong>#${o.id}</strong>
+                <span class="muted">${formatDate(o.created_at)}, ${o.items.reduce((n, i) => n + i.quantity, 0)} ta mahsulot</span>
+                ${statusPill(o.status)}
+                <strong>${formatSom(o.total_amount)}</strong>
+            </summary>
+            <div class="order__body">
+                <ul class="order__items">
+                    ${o.items.map((i) => `<li><span>${esc(i.product_name)} × ${i.quantity}</span><span>${formatSom(i.unit_price * i.quantity)}</span></li>`).join('')}
+                </ul>
+                <p class="small-text mb-1"><span class="muted">${t('order.address')}</span>
+                    ${esc([o.region, o.city, o.shipping_address].filter(Boolean).join(', '))}</p>
+                ${o.payment_card ? `<p class="small-text mb-2"><span class="muted">${t('order.paidWith')}</span> ${esc(o.payment_card.card_type)} •••• ${esc(o.payment_card.last4)}</p>` : ''}
+                ${o.status === 'pending' ? `<button class="btn-dia btn-dia--sm" type="button" data-cancel="${o.id}">${t('order.cancel')}</button>` : ''}
+            </div>
+        </details>`).join('')}</div>`;
+
+    area.onclick = async (e) => {   // onclick (not addEventListener) so redraws never stack handlers
+        const btn = e.target.closest('[data-cancel]');
+        if (!btn || !window.confirm(t('order.confirmCancel'))) return;
+        btn.disabled = true;
+        try {
+            await api.cancelOrder(Number(btn.dataset.cancel));
+            toast(t('order.cancelled'));
+            await ordersTab(area, isCurrent);
+        } catch (error) { toast(error.message, { type: 'error' }); btn.disabled = false; }
+    };
 }
 
 async function wishlistTab(area, isCurrent) {
@@ -140,10 +183,46 @@ async function wishlistTab(area, isCurrent) {
 async function cardsTab(area, isCurrent) {
     const { data } = await api.cards();
     if (!isCurrent()) return;
-    area.innerHTML = `<div class="panel">${data.length ? data.map((c) => `
-        <div class="pay-card">
-            <div><small>${esc(c.card_type)}</small><br><strong>•••• ${esc(c.last4)}</strong><br>
-                <small>${esc(c.holder_name)} · ${String(c.expiry_month).padStart(2, '0')}/${String(c.expiry_year).slice(-2)}</small></div>
-            <div class="text-end"><small>${t('account.balance')}</small><br><strong>${formatSom(c.balance)}</strong></div>
-        </div>`).join('') : `<div class="empty-state">${icon('card')}<p>${t('account.noCards')}</p></div>`}</div>`;
+    area.innerHTML = `
+        <div class="panel">
+            <h2>${t('account.cards')}</h2>
+            ${data.length ? data.map((c) => `
+                <div class="pay-card">
+                    <div><small>${esc(c.card_type)}</small><br><strong>•••• ${esc(c.last4)}</strong><br>
+                        <small>${esc(c.holder_name)}, ${String(c.expiry_month).padStart(2, '0')}/${String(c.expiry_year).slice(-2)}</small></div>
+                    <div class="text-end"><small>${t('account.balance')}</small><br><strong>${formatSom(c.balance)}</strong></div>
+                </div>
+                <div class="pay-card__actions">
+                    <input class="input" type="number" min="1000" step="1000" inputmode="numeric" placeholder="100000"
+                           aria-label="${t('card.topUpAmount')}" data-amount="${c.id}">
+                    <button class="btn-dia btn-dia--sm" type="button" data-topup="${c.id}">${t('checkout.topUp')}</button>
+                    <button class="btn-dia btn-dia--sm" type="button" data-remove-card="${c.id}">${t('card.remove')}</button>
+                </div>`).join('') : `<p class="muted">${t('account.noCards')}</p>`}
+        </div>
+        <div class="panel mt-4">
+            <h2>${t('checkout.addCard')}</h2>
+            ${cardFormHtml('acc')}
+        </div>`;
+
+    bindCardForm(area, 'acc', () => { toast(t('card.added')); cardsTab(area, isCurrent); });
+
+    area.onclick = async (e) => {
+        const top = e.target.closest('[data-topup]');
+        const del = e.target.closest('[data-remove-card]');
+        try {
+            if (top) {
+                const id = Number(top.dataset.topup);
+                const amount = Number(area.querySelector(`[data-amount="${id}"]`).value);
+                if (!(amount >= 1000)) { toast(t('card.err.amount'), { type: 'error' }); return; }
+                await api.topUpCard(id, amount);
+                toast(t('card.toppedUp'));
+                await cardsTab(area, isCurrent);
+            }
+            if (del && window.confirm(t('card.confirmRemove'))) {
+                await api.removeCard(Number(del.dataset.removeCard));
+                toast(t('card.removed'));
+                await cardsTab(area, isCurrent);
+            }
+        } catch (error) { toast(error.message, { type: 'error' }); }
+    };
 }

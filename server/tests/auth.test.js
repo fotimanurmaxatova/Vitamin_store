@@ -120,3 +120,24 @@ describe('Protected routes', () => {
         expect((await request(app).get('/api/admin/ping').set(bearer(admin.token))).status).toBe(200);
     });
 });
+
+describe('Saved delivery address', () => {
+    test('can be saved, read back and cleared', async () => {
+        const { token } = await createUser('address@example.com');
+        let res = await request(app).patch('/api/auth/me').set(bearer(token))
+            .send({ default_region: 'Toshkent shahri', default_city: 'Chilonzor', default_address: 'Bunyodkor 12' });
+        expect(res.status).toBe(200);
+        expect(res.body.user).toMatchObject({ default_region: 'Toshkent shahri', default_city: 'Chilonzor', default_address: 'Bunyodkor 12' });
+        res = await request(app).get('/api/auth/me').set(bearer(token));
+        expect(res.body.user.default_address).toBe('Bunyodkor 12');
+        res = await request(app).patch('/api/auth/me').set(bearer(token)).send({ default_address: '' });
+        expect(res.body.user.default_address).toBeNull();
+        expect(res.body.user.default_city).toBe('Chilonzor');      // untouched fields stay
+    });
+
+    test('too long address is rejected', async () => {
+        const { token } = await createUser('address2@example.com');
+        const res = await request(app).patch('/api/auth/me').set(bearer(token)).send({ default_address: 'x'.repeat(300) });
+        expect(res.status).toBe(400);
+    });
+});
