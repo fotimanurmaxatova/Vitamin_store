@@ -1,0 +1,26 @@
+# Render Blueprint for Dia.Beauty (https://render.com/docs/blueprint-spec).
+# One Node web service serves both the REST API (/api/...) and the static frontend (client/).
+# The database is an external Neon PostgreSQL project; its URL is entered in the Render dashboard.
+services:
+  - type: web
+    name: vitamin-store
+    runtime: node
+    plan: free
+    region: frankfurt            # closest Render region to the Neon database (aws eu-central-1)
+    branch: main
+    rootDir: server              # package.json lives in server/; client/ is read from ../client
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start      # node src/index.js; listens on the PORT Render provides
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit    # every push to main deploys
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_EXPIRES_IN
+        value: 1h
+      - key: DATABASE_URL        # secret: Neon connection string, typed into the dashboard
+        sync: false
+      - key: JWT_SECRET          # secret: at least 32 random characters
+        sync: false
+      - key: CORS_ORIGINS        # empty: the frontend is served from the same origin
+        value: ""
