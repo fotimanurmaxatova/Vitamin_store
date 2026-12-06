@@ -9,7 +9,7 @@ import { getProducts } from '../catalog.js';
 import { renderGrid, bindProductActions } from '../components/productCard.js';
 import { toast } from '../components/toast.js';
 import { cardFormHtml, bindCardForm } from '../components/cardForm.js';
-import { REGIONS } from './checkout.js';
+import { REGIONS, regionName } from '../i18n/regions.js';
 
 const TABS = [
     { id: 'profile', label: 'account.profile', icon: 'user' },
@@ -93,7 +93,7 @@ async function profileTab(area, isCurrent) {
                 <div class="field"><label for="p-region">${t('checkout.region')}</label>
                     <select class="input" id="p-region" name="default_region">
                         <option value="">${t('checkout.regionPick')}</option>
-                        ${REGIONS.map((r) => `<option ${r === user.default_region ? 'selected' : ''}>${r}</option>`).join('')}
+                        ${REGIONS.map((r) => `<option value="${r}" ${r === user.default_region ? 'selected' : ''}>${regionName(r)}</option>`).join('')}
                     </select></div>
                 <div class="field"><label for="p-city">${t('checkout.city')}</label>
                     <input class="input" id="p-city" name="default_city" maxlength="80" value="${esc(user.default_city || '')}" autocomplete="address-level2"></div>
@@ -139,7 +139,7 @@ async function ordersTab(area, isCurrent) {
         <details class="order">
             <summary class="order-row">
                 <strong>#${o.id}</strong>
-                <span class="muted">${formatDate(o.created_at)}, ${o.items.reduce((n, i) => n + i.quantity, 0)} ta mahsulot</span>
+                <span class="muted">${formatDate(o.created_at)}, ${t('common.items', { n: o.items.reduce((n, i) => n + i.quantity, 0) })}</span>
                 ${statusPill(o.status)}
                 <strong>${formatSom(o.total_amount)}</strong>
             </summary>
@@ -148,7 +148,7 @@ async function ordersTab(area, isCurrent) {
                     ${o.items.map((i) => `<li><span>${esc(i.product_name)} × ${i.quantity}</span><span>${formatSom(i.unit_price * i.quantity)}</span></li>`).join('')}
                 </ul>
                 <p class="small-text mb-1"><span class="muted">${t('order.address')}</span>
-                    ${esc([o.region, o.city, o.shipping_address].filter(Boolean).join(', '))}</p>
+                    ${esc([regionName(o.region), o.city, o.shipping_address].filter(Boolean).join(', '))}</p>
                 ${o.payment_card ? `<p class="small-text mb-2"><span class="muted">${t('order.paidWith')}</span> ${esc(o.payment_card.card_type)} •••• ${esc(o.payment_card.last4)}</p>` : ''}
                 ${o.status === 'pending' ? `<button class="btn-dia btn-dia--sm" type="button" data-cancel="${o.id}">${t('order.cancel')}</button>` : ''}
             </div>

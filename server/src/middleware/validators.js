@@ -51,7 +51,15 @@ const productRules = (isUpdate) => {
         body('shelf_life').optional({ values: 'null' }).isString().isLength({ max: 200 })
             .withMessage('shelf_life must not exceed 200 characters'),
         body('volume').optional({ values: 'null' }).isString().isLength({ max: 60 })
-            .withMessage('volume must not exceed 60 characters')
+            .withMessage('volume must not exceed 60 characters'),
+        // English texts (optional): { translations: { en: { description, ... } } }
+        body('translations').optional().isObject().withMessage('translations must be an object')
+            .custom((v) => Object.keys(v).every((k) => k === 'en')).withMessage('translations may only contain "en"'),
+        body('translations.en').optional().isObject().withMessage('translations.en must be an object'),
+        ...[['description', 5000], ['benefits', 3000], ['usage_instructions', 3000], ['storage_conditions', 3000],
+            ['shelf_life', 200], ['volume', 60]].map(([field, max]) =>
+            body(`translations.en.${field}`).optional({ values: 'null' }).isString().isLength({ max })
+                .withMessage(`translations.en.${field} must be text up to ${max} characters`))
     ];
 };
 
@@ -138,7 +146,9 @@ const topUpRules = [
 
 // ---- site settings ----
 const SETTING_KEYS = ['telegram_username', 'telegram_channel', 'instagram', 'phone', 'email', 'address',
-    'working_hours', 'announcement', 'delivery_info', 'return_policy'];
+    'working_hours', 'announcement', 'delivery_info', 'return_policy',
+    // English versions shown to visitors who chose English
+    'address_en', 'working_hours_en', 'announcement_en', 'delivery_info_en', 'return_policy_en'];
 const settingsRules = [
     body().custom((b) => b && typeof b === 'object' && !Array.isArray(b)
         && Object.keys(b).length > 0 && Object.keys(b).every((k) => SETTING_KEYS.includes(k)))

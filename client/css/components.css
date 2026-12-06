@@ -289,3 +289,14 @@
 .cart-summary__total strong { font-size: var(--fs-lg); color: var(--c-burgundy); }
 .cart-summary .small-text { margin: 0; color: var(--c-muted); }
 .text-center { text-align: center; }
+
+/* language switch: UZ | EN pill, the current one filled */
+.lang-btn { display: inline-flex; align-items: center; padding: 3px; margin-right: var(--s-2); border: 1px solid var(--c-line); border-radius: var(--r-pill); background: var(--c-card); cursor: pointer; font-size: 0.75rem; font-weight: 600; letter-spacing: .02em; }
+.lang-btn span { padding: 3px 8px; border-radius: var(--r-pill); color: var(--c-muted); }
+.lang-btn span[aria-current="true"] { background: var(--c-burgundy); color: var(--c-white); }
+.lang-btn:hover { border-color: var(--c-rose); }
+.lang-btn:focus-visible { outline: 2px solid var(--c-burgundy); outline-offset: 2px; }
+@media (max-width: 575.98px) {
+    .lang-btn { margin-right: 0; padding: 2px; font-size: 0.6875rem; }
+    .lang-btn span { padding: 2px 6px; }
+}

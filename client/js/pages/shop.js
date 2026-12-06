@@ -193,7 +193,7 @@ async function renderListing(main, query, isCurrent) {
                 <div class="shop-results">
                     <div class="product-grid" id="shop-grid" aria-live="polite"><p class="page-loading">${t('common.loading')}</p></div>
                     <div class="shop-results__meta">
-                        <nav aria-label="Sahifalar"><ul class="pagination" id="shop-pages"></ul></nav>
+                        <nav aria-label="${t('shop.pages')}"><ul class="pagination" id="shop-pages"></ul></nav>
                         <span id="shop-count"></span>
                     </div>
                 </div>

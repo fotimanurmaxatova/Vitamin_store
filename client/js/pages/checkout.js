@@ -10,11 +10,9 @@ import { getProducts } from '../catalog.js';
 import { cardFormHtml, bindCardForm, cardLabel, cardBalance } from '../components/cardForm.js';
 import { toast } from '../components/toast.js';
 
-export const REGIONS = [
-    'Toshkent shahri', 'Toshkent viloyati', 'Andijon viloyati', 'Buxoro viloyati', 'Farg‘ona viloyati',
-    'Jizzax viloyati', 'Xorazm viloyati', 'Namangan viloyati', 'Navoiy viloyati', 'Qashqadaryo viloyati',
-    'Qoraqalpog‘iston Respublikasi', 'Samarqand viloyati', 'Sirdaryo viloyati', 'Surxondaryo viloyati'
-];
+import { REGIONS, regionName } from '../i18n/regions.js';
+
+export { REGIONS };
 
 const PHONE_RE = /^\+998\d{9}$/;
 
@@ -40,7 +38,7 @@ export async function renderCheckout(main, _q, isCurrent) {
     const total = lines.reduce((sum, l) => sum + l.p.price * l.qty, 0);
     const user = meRes.user || {};
     const hasSaved = Boolean(user.default_region && user.default_city && user.default_address);
-    const savedText = [user.default_region, user.default_city, user.default_address].filter(Boolean).join(', ');
+    const savedText = [regionName(user.default_region), user.default_city, user.default_address].filter(Boolean).join(', ');
     let cards = cardsRes.data || [];
     let selected = cards.find((c) => c.balance >= total)?.id || cards[0]?.id || null;
 
@@ -79,7 +77,7 @@ export async function renderCheckout(main, _q, isCurrent) {
                             <div class="field"><label for="co-region">${t('checkout.region')}</label>
                                 <select class="input" id="co-region" name="region" aria-describedby="co-region-err">
                                     <option value="">${t('checkout.regionPick')}</option>
-                                    ${REGIONS.map((r) => `<option>${r}</option>`).join('')}
+                                    ${REGIONS.map((r) => `<option value="${r}">${regionName(r)}</option>`).join('')}
                                 </select>
                                 <span class="field__error" id="co-region-err"></span></div>
                             <div class="field"><label for="co-city">${t('checkout.city')}</label>

@@ -2,7 +2,7 @@
 // so headers, the JWT, error handling and expired sessions live in one place.
 // Only endpoints that exist in server/src/routes are listed here.
 import { storage } from './utils/storage.js';
-import { t } from './i18n/index.js';
+import { t, getLanguage } from './i18n/index.js';
 
 const BASE = '';                 // same origin: Express serves both the API and this site
 const TOKEN_KEY = 'dia.token';   // the JWT only; passwords are never stored in the browser
@@ -57,7 +57,8 @@ const toQuery = (params = {}) => {
 };
 
 async function request(path, { method = 'GET', body, auth = false, signal } = {}) {
-    const headers = { Accept: 'application/json' };
+    // Accept-Language tells the server which language to return product texts in.
+    const headers = { Accept: 'application/json', 'Accept-Language': getLanguage() };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (auth) {
         const token = session.token;

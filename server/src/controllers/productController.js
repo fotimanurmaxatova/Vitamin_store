@@ -2,16 +2,31 @@ const pool = require('../config/db');
 const HttpError = require('../utils/httpError');
 const { getPagination, buildMeta } = require('../utils/pagination');
 
-const COLUMNS = `p.id, p.category_id, c.name AS category_name, c.slug AS category_slug,
+const { langOf } = require('../utils/lang');
+
+// Text columns that have an English version in product_translations.
+const TEXT_FIELDS = ['description', 'benefits', 'usage_instructions', 'storage_conditions', 'shelf_life', 'volume'];
+
+// English: the translation if there is one, otherwise the Uzbek original.
+const columns = (lang) => {
+    const text = (f) => (lang === 'en' ? `COALESCE(tr.${f}, p.${f}) AS ${f}` : `p.${f}`);
+    const catName = lang === 'en' ? 'COALESCE(ct.name, c.name)' : 'c.name';
+    return `p.id, p.category_id, ${catName} AS category_name, c.slug AS category_slug,
                  pc.id AS parent_category_id, pc.name AS parent_category_name, pc.slug AS parent_category_slug,
-                 p.name, p.brand, p.description, p.price, p.compare_at_price, p.stock_quantity,
-                 p.origin_country, p.image_url, p.is_active, p.is_bestseller, p.is_new, p.volume,
-                 p.usage_instructions, p.benefits, p.storage_conditions, p.shelf_life, p.created_at`;
+                 p.name, p.brand, p.price, p.compare_at_price, p.stock_quantity,
+                 p.origin_country, p.image_url, p.is_active, p.is_bestseller, p.is_new,
+                 ${TEXT_FIELDS.map(text).join(', ')}, p.created_at`;
+};
 
 // Products always join their category and (optional) parent category.
-const FROM = `products p
+// `lang` is one of the whitelisted values from langOf(), never raw user input.
+const from = (lang) => `products p
               JOIN categories c ON c.id = p.category_id
-              LEFT JOIN categories pc ON pc.id = c.parent_id`;
+              LEFT JOIN categories pc ON pc.id = c.parent_id${lang === 'en' ? `
+              LEFT JOIN product_translations tr ON tr.product_id = p.id AND tr.lang = 'en'
+              LEFT JOIN category_translations ct ON ct.category_id = c.id AND ct.lang = 'en'` : ''}`;
+const COLUMNS = columns('uz');
+const FROM = from('uz');
 
 // Units sold in non-cancelled orders, used by sort=popular.
 const SOLD_SQL = `(SELECT COALESCE(SUM(oi.quantity), 0) FROM order_items oi
@@ -38,6 +53,9 @@ const listProducts = (includeInactive) => async (req, res, next) => {
     try {
         const { search, category_id, category, brand, origin_country, min_price, max_price, sort } = req.query;
         const { page, limit, offset } = getPagination(req.query);
+        // Listed in the visitor's language (the admin edit form loads the originals separately).
+        const lang = langOf(req);
+        res.vary('Accept-Language');
 
         const conditions = [];
         const params = [];
@@ -74,13 +92,13 @@ const listProducts = (includeInactive) => async (req, res, next) => {
         const orderBy = SORT_SQL[sort] || SORT_SQL.newest;
 
         const countResult = await pool.query(
-            `SELECT COUNT(*) FROM ${FROM} ${where}`, params
+            `SELECT COUNT(*) FROM ${from(lang)} ${where}`, params
         );
         const total = Number(countResult.rows[0].count);
 
         const dataResult = await pool.query(
-            `SELECT ${COLUMNS}
-             FROM ${FROM}
+            `SELECT ${columns(lang)}
+             FROM ${from(lang)}
              ${where}
              ORDER BY ${orderBy}
              LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
@@ -95,15 +113,60 @@ const listProducts = (includeInactive) => async (req, res, next) => {
     } catch (error) { next(error); }
 };
 
-// Public: only active products. Admin: archived ones too, so they can be edited.
-const findOne = (includeInactive) => async (req, res, next) => {
+// { en: { description, ... } } for the admin form
+const loadTranslations = async (db, productId) => {
+    const { rows } = await db.query(
+        `SELECT lang, ${TEXT_FIELDS.join(', ')} FROM product_translations WHERE product_id = $1`, [productId]
+    );
+    return Object.fromEntries(rows.map(({ lang, ...fields }) => [lang, fields]));
+};
+
+// Saves body.translations.en (if sent). Empty strings become NULL, so the Uzbek text is shown;
+// a row with nothing left in it is removed.
+const saveTranslations = async (db, productId, translations) => {
+    const en = translations?.en;
+    if (!en) return;
+    const values = TEXT_FIELDS.map((f) => (typeof en[f] === 'string' && en[f].trim() ? en[f].trim() : null));
+    if (values.every((v) => v === null)) {
+        await db.query("DELETE FROM product_translations WHERE product_id = $1 AND lang = 'en'", [productId]);
+        return;
+    }
+    await db.query(
+        `INSERT INTO product_translations (product_id, lang, ${TEXT_FIELDS.join(', ')})
+         VALUES ($1, 'en', $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (product_id, lang) DO UPDATE SET
+            ${TEXT_FIELDS.map((f) => `${f} = EXCLUDED.${f}`).join(', ')}`,
+        [productId, ...values]
+    );
+};
+
+// Admin view of one product: Uzbek originals plus every translation.
+const adminProduct = async (db, id) => {
+    const result = await db.query(`SELECT ${COLUMNS} FROM ${FROM} WHERE p.id = $1`, [id]);
+    if (result.rows.length === 0) return null;
+    return { ...toProduct(result.rows[0]), translations: await loadTranslations(db, id) };
+};
+
+// Public: only active products, in the visitor's language.
+const getOne = async (req, res, next) => {
     try {
+        const lang = langOf(req);
+        res.vary('Accept-Language');
         const result = await pool.query(
-            `SELECT ${COLUMNS} FROM ${FROM} WHERE p.id = $1${includeInactive ? '' : ' AND p.is_active = TRUE'}`,
+            `SELECT ${columns(lang)} FROM ${from(lang)} WHERE p.id = $1 AND p.is_active = TRUE`,
             [req.params.id]
         );
         if (result.rows.length === 0) throw new HttpError(404, 'Product not found');
         res.json({ status: 'success', data: toProduct(result.rows[0]) });
+    } catch (error) { next(error); }
+};
+
+// Admin: archived products too, so they can be edited or restored.
+const getOneAdmin = async (req, res, next) => {
+    try {
+        const product = await adminProduct(pool, req.params.id);
+        if (!product) throw new HttpError(404, 'Product not found');
+        res.json({ status: 'success', data: product });
     } catch (error) { next(error); }
 };
 
@@ -123,11 +186,8 @@ const create = async (req, res, next) => {
                 b.usage_instructions || null, b.benefits || null, b.storage_conditions || null,
                 b.shelf_life || null, b.volume || null]
         );
-        const created = await pool.query(
-            `SELECT ${COLUMNS} FROM ${FROM} WHERE p.id = $1`,
-            [result.rows[0].id]
-        );
-        res.status(201).json({ status: 'success', data: toProduct(created.rows[0]) });
+        await saveTranslations(pool, result.rows[0].id, b.translations);
+        res.status(201).json({ status: 'success', data: await adminProduct(pool, result.rows[0].id) });
     } catch (error) {
         if (error.code === '23503') return next(new HttpError(400, 'category_id does not exist'));
         if (error.code === '23514') return next(new HttpError(400, 'compare_at_price must be greater than price'));
@@ -151,20 +211,17 @@ const update = async (req, res, next) => {
                 sets.push(`${field} = $${params.length}`); // column names come from the FIELDS whitelist
             }
         }
-        if (sets.length === 0) throw new HttpError(400, 'No updatable fields were provided');
+        const hasTranslations = Boolean(req.body.translations?.en);
+        if (sets.length === 0 && !hasTranslations) throw new HttpError(400, 'No updatable fields were provided');
 
         params.push(req.params.id);
-        const result = await pool.query(
-            `UPDATE products SET ${sets.join(', ')} WHERE id = $${params.length} RETURNING id`,
-            params
-        );
+        const result = sets.length
+            ? await pool.query(`UPDATE products SET ${sets.join(', ')} WHERE id = $${params.length} RETURNING id`, params)
+            : await pool.query('SELECT id FROM products WHERE id = $1', [req.params.id]);
         if (result.rows.length === 0) throw new HttpError(404, 'Product not found');
 
-        const updated = await pool.query(
-            `SELECT ${COLUMNS} FROM ${FROM} WHERE p.id = $1`,
-            [req.params.id]
-        );
-        res.json({ status: 'success', data: toProduct(updated.rows[0]) });
+        await saveTranslations(pool, req.params.id, req.body.translations);
+        res.json({ status: 'success', data: await adminProduct(pool, req.params.id) });
     } catch (error) {
         if (error.code === '23503') return next(new HttpError(400, 'category_id does not exist'));
         if (error.code === '23514') return next(new HttpError(400, 'compare_at_price must be greater than price'));
@@ -219,7 +276,7 @@ module.exports = {
     brands,
     listPublic: listProducts(false),
     listAdmin: listProducts(true),
-    getOne: findOne(false),
-    getOneAdmin: findOne(true),
+    getOne,
+    getOneAdmin,
     create, update, remove
 };

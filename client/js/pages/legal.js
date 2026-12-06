@@ -4,18 +4,23 @@ import { api } from '../api.js';
 import { esc, icon } from '../utils/dom.js';
 import { formatDate } from '../utils/format.js';
 import { shared } from '../shared.js';
-import { LEGAL, LEGAL_UPDATED } from '../i18n/legal.uz.js';
+import { t, getLanguage } from '../i18n/index.js';
+import * as legalUz from '../i18n/legal.uz.js';
+import * as legalEn from '../i18n/legal.en.js';
 
 const ORDER = ['delivery', 'returns', 'privacy', 'terms'];
 
 export const renderLegal = (key) => async (main, _query, isCurrent) => {
+    const { LEGAL, LEGAL_UPDATED } = getLanguage() === 'en' ? legalEn : legalUz;
     const page = LEGAL[key];
     document.title = `${page.title} — Dia.Beauty`;
 
     // The admin's own text (Settings) is shown first on delivery and returns.
-    let adminText = page.adminKey ? shared.settings?.[page.adminKey] : '';
-    if (page.adminKey) {
-        try { adminText = (await api.settings()).data[page.adminKey] || ''; } catch { /* keep the cached value */ }
+    // English visitors see the admin's English text (…_en) when there is one.
+    const adminKey = page.adminKey && (getLanguage() === 'en' ? `${page.adminKey}_en` : page.adminKey);
+    let adminText = adminKey ? shared.settings?.[adminKey] : '';
+    if (adminKey) {
+        try { adminText = (await api.settings()).data[adminKey] || ''; } catch { /* keep the cached value */ }
         if (!isCurrent()) return;
     }
 
@@ -26,7 +31,7 @@ export const renderLegal = (key) => async (main, _query, isCurrent) => {
                 <p>${esc(page.lead)}</p>
             </header>
             <div class="legal">
-                <nav class="legal__nav" aria-label="Ma’lumot sahifalari">
+                <nav class="legal__nav" aria-label="${t('legal.nav')}">
                     <ul>
                         ${ORDER.map((k) => `<li><a href="#/${k}" ${k === key ? 'aria-current="page"' : ''}>${esc(LEGAL[k].title)}</a></li>`).join('')}
                     </ul>
@@ -44,8 +49,8 @@ export const renderLegal = (key) => async (main, _query, isCurrent) => {
                             ${(s.p || []).map((p) => `<p>${esc(p)}</p>`).join('')}
                         </section>`).join('')}
                     <footer class="legal__foot">
-                        <small class="muted">Oxirgi yangilanish: ${formatDate(LEGAL_UPDATED)}</small>
-                        <a class="btn-dia btn-dia--sm" href="#/contact">Savol berish${icon('arrow')}</a>
+                        <small class="muted">${t('legal.updated', { date: formatDate(LEGAL_UPDATED) })}</small>
+                        <a class="btn-dia btn-dia--sm" href="#/contact">${t('legal.ask')}${icon('arrow')}</a>
                     </footer>
                 </article>
             </div>

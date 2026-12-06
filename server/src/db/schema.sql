@@ -173,3 +173,37 @@ CREATE TABLE IF NOT EXISTS contact_messages (
     is_read    BOOLEAN      NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP    NOT NULL DEFAULT NOW()
 );
+
+-- 10. Translations (one row per record and language; Uzbek stays in the main tables).
+-- English visitors get COALESCE(translation, original), so a missing translation
+-- falls back to Uzbek instead of showing an empty field.
+CREATE TABLE IF NOT EXISTS product_translations (
+    product_id         INTEGER      NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    lang               VARCHAR(5)   NOT NULL,
+    description        TEXT,
+    benefits           TEXT,
+    usage_instructions TEXT,
+    storage_conditions TEXT,
+    shelf_life         VARCHAR(200),
+    volume             VARCHAR(60),
+    PRIMARY KEY (product_id, lang),
+    CONSTRAINT product_tr_lang_check CHECK (lang IN ('en'))
+);
+
+CREATE TABLE IF NOT EXISTS category_translations (
+    category_id INTEGER      NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+    lang        VARCHAR(5)   NOT NULL,
+    name        VARCHAR(100) NOT NULL,
+    description TEXT,
+    PRIMARY KEY (category_id, lang),
+    CONSTRAINT category_tr_lang_check CHECK (lang IN ('en'))
+);
+
+-- English versions of the texts the admin writes in Settings
+INSERT INTO site_settings (key, value) VALUES
+    ('announcement_en',  'Delivery across Uzbekistan | Genuine products | For your best version'),
+    ('address_en',       'Tashkent, Uzbekistan'),
+    ('working_hours_en', ''),
+    ('delivery_info_en', ''),
+    ('return_policy_en', '')
+ON CONFLICT (key) DO NOTHING;

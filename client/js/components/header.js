@@ -1,6 +1,6 @@
 // Site header: menu (left), logo (centre), search / account / wishlist / bag (right),
 // plus the mobile menu and the search panel.
-import { t } from '../i18n/index.js';
+import { t, getLanguage, setLanguage } from '../i18n/index.js';
 import { icon, qs, qsa } from '../utils/dom.js';
 import { cart, wishlist } from '../store.js';
 import { session } from '../api.js';
@@ -22,7 +22,7 @@ export function renderHeader() {
                         data-bs-target="#mobile-nav" aria-controls="mobile-nav" aria-label="${t('nav.openMenu')}">
                     ${icon('menu')}
                 </button>
-                <nav class="main-nav" aria-label="Asosiy menyu">
+                <nav class="main-nav" aria-label="${t('nav.mainMenu')}">
                     <ul class="main-nav__list">
                         ${NAV.map((n) => `<li class="main-nav__item"><a class="main-nav__link" href="${n.href}" data-route="${n.route}">${t(n.key)}</a></li>`).join('')}
                     </ul>
@@ -35,6 +35,9 @@ export function renderHeader() {
             </a>
 
             <div class="header-bar__end">
+                <button class="lang-btn" type="button" data-lang-switch aria-label="${t('lang.switchTo')}" title="${t('lang.switchTo')}">
+                    <span ${getLanguage() === 'uz' ? 'aria-current="true"' : ''}>UZ</span><span ${getLanguage() === 'en' ? 'aria-current="true"' : ''}>EN</span>
+                </button>
                 <button class="icon-btn" type="button" data-bs-toggle="offcanvas" data-bs-target="#search-panel"
                         aria-controls="search-panel" aria-label="${t('nav.search')}">${icon('search')}</button>
                 <a class="icon-btn" id="account-link" href="#/account" aria-label="${t('nav.account')}">${icon('user')}</a>
@@ -55,7 +58,14 @@ export function renderHeader() {
         <div class="mobile-nav__extra">
             <a class="btn-dia" href="#/wishlist">${icon('heart')}${t('nav.wishlist')}</a>
             <a class="btn-dia" href="#/account">${icon('user')}${t('nav.account')}</a>
+            <button class="btn-dia" type="button" data-lang-switch>${getLanguage() === 'en' ? 'O‘zbekcha' : 'English'}</button>
         </div>`;
+
+    // Switching language reloads the page so every text and product description is fetched again.
+    document.querySelectorAll('[data-lang-switch]').forEach((btn) => btn.addEventListener('click', () => {
+        setLanguage(getLanguage() === 'en' ? 'uz' : 'en');
+        window.location.reload();
+    }));
 
     updateCounts();
 }

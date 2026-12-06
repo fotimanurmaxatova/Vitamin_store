@@ -6,6 +6,7 @@ import { esc, icon, qs, qsa, safeUrl } from '../utils/dom.js';
 import { formatSom, formatDate } from '../utils/format.js';
 import { toast } from '../components/toast.js';
 import { statusPill } from './account.js';
+import { regionName } from '../i18n/regions.js';
 
 const TABS = [
     { id: 'dashboard', label: 'admin.dashboard', icon: 'chart' },
@@ -24,11 +25,20 @@ const NEXT = {
     cancelled: []
 };
 const CATEGORIES = [
-    { slug: 'skincare', name: 'Skincare' },
-    { slug: 'vitamins', name: 'Vitaminlar' },
-    { slug: 'makeup', name: 'Makeup' }
+    { slug: 'skincare', name: () => t('shop.sec.skincare') },
+    { slug: 'vitamins', name: () => t('shop.sec.vitamins') },
+    { slug: 'makeup', name: () => t('shop.sec.makeup') }
 ];
 const PAGE_SIZE = 20;
+// English texts of a product: [field, label key, textarea rows (0 = one line), max length]
+const EN_FIELDS = [
+    ['volume', 'admin.volume', 0, 60],
+    ['shelf_life', 'admin.shelfLife', 0, 200],
+    ['description', 'admin.description', 3, 5000],
+    ['benefits', 'admin.benefits', 3, 3000],
+    ['usage_instructions', 'admin.usage', 3, 3000],
+    ['storage_conditions', 'admin.storage', 2, 3000]
+];
 
 const go = (params) => {
     const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== '' && v !== null));
@@ -168,7 +178,7 @@ async function productsTab(area, query, isCurrent) {
                 <input class="input" name="q" type="search" value="${esc(query.q || '')}" placeholder="${t('admin.searchProducts')}" aria-label="${t('admin.searchProducts')}">
                 <select class="input" name="cat" aria-label="${t('admin.category')}">
                     <option value="">${t('admin.allCategories')}</option>
-                    ${CATEGORIES.map((c) => `<option value="${c.slug}" ${c.slug === query.cat ? 'selected' : ''}>${c.name}</option>`).join('')}
+                    ${CATEGORIES.map((c) => `<option value="${c.slug}" ${c.slug === query.cat ? 'selected' : ''}>${c.name()}</option>`).join('')}
                 </select>
                 <select class="input" name="sort" aria-label="${t('shop.sort')}">
                     ${[['newest', 'admin.sortNewest'], ['name', 'admin.sortName'], ['price_asc', 'admin.sortCheap'], ['price_desc', 'admin.sortExpensive']]
@@ -260,6 +270,7 @@ async function productForm(area, query, isCurrent) {
     ]);
     if (!isCurrent()) return;
     const p = productRes.data;
+    const enText = p.translations?.en || {};
     const cats = tree.flatMap((c) => [c, ...(c.children || [])]);
     document.title = `${isNew ? t('admin.newProduct') : p.name} — Admin — Dia.Beauty`;
 
@@ -278,6 +289,7 @@ async function productForm(area, query, isCurrent) {
             <div class="product-editor__main">
                 <section class="panel">
                     <h2>${isNew ? t('admin.newProduct') : t('admin.editProduct')}</h2>
+                    <p class="small-text muted">${t('admin.uzHint')}</p>
                     <div class="form-grid">
                         ${text('name', t('admin.name'), { required: true, max: 200, full: true })}
                         ${text('brand', t('admin.brand'), { max: 100 })}
@@ -303,6 +315,17 @@ async function productForm(area, query, isCurrent) {
                         ${area_('usage_instructions', t('admin.usage'))}
                         ${area_('storage_conditions', t('admin.storage'), 2)}
                         ${text('shelf_life', t('admin.shelfLife'), { max: 200, full: true })}
+                    </div>
+                </section>
+                <section class="panel">
+                    <h2>${t('admin.english')}</h2>
+                    <p class="small-text muted">${t('admin.englishHint')}</p>
+                    <div class="form-grid">
+                        ${EN_FIELDS.map(([f, label, rows, max]) => (rows
+                            ? `<div class="field field--full"><label for="pf-en-${f}">${t(label)}</label>
+                                <textarea class="input" id="pf-en-${f}" name="en_${f}" rows="${rows}" maxlength="${max}">${esc(enText[f] ?? '')}</textarea></div>`
+                            : `<div class="field"><label for="pf-en-${f}">${t(label)}</label>
+                                <input class="input" id="pf-en-${f}" name="en_${f}" maxlength="${max}" value="${esc(enText[f] ?? '')}"></div>`)).join('')}
                     </div>
                 </section>
             </div>
@@ -376,7 +399,8 @@ async function productForm(area, query, isCurrent) {
             stock_quantity: Number(form.stock_quantity.value || 0),
             is_active: form.is_active.checked,
             is_bestseller: form.is_bestseller.checked,
-            is_new: form.is_new.checked
+            is_new: form.is_new.checked,
+            translations: { en: Object.fromEntries(EN_FIELDS.map(([f]) => [f, form[`en_${f}`].value.trim()])) }
         };
         const btn = form.querySelector('button[type=submit]');
         btn.disabled = true;
@@ -435,7 +459,7 @@ const orderBlock = (o, open) => `
     <details class="order" ${open ? 'open' : ''}>
         <summary class="order-row order-row--admin">
             <strong>#${o.id}</strong>
-            <span><span class="d-block">${esc(o.customer_name)}</span><small class="muted">${formatDate(o.created_at)}, ${o.items.reduce((n, i) => n + i.quantity, 0)} ${t('admin.pcs')}</small></span>
+            <span><span class="d-block">${esc(o.customer_name)}</span><small class="muted">${formatDate(o.created_at)}, ${t('common.items', { n: o.items.reduce((n, i) => n + i.quantity, 0) })}</small></span>
             ${statusPill(o.status)}
             <strong>${formatSom(o.total_amount)}</strong>
         </summary>
@@ -447,7 +471,7 @@ const orderBlock = (o, open) => `
                 <dl class="order-meta">
                     <dt>${t('admin.customer')}</dt><dd>${esc(o.customer_name)} (@${esc(o.customer_username || '')}), ${esc(o.customer_email || '')}</dd>
                     <dt>${t('admin.phone')}</dt><dd><a href="tel:${esc(o.contact_phone)}">${esc(o.contact_phone)}</a></dd>
-                    <dt>${t('admin.address')}</dt><dd>${esc([o.region, o.city, o.shipping_address].filter(Boolean).join(', '))}</dd>
+                    <dt>${t('admin.address')}</dt><dd>${esc([regionName(o.region), o.city, o.shipping_address].filter(Boolean).join(', '))}</dd>
                     ${o.notes ? `<dt>${t('admin.note')}</dt><dd>${esc(o.notes)}</dd>` : ''}
                 </dl>
             </div>
@@ -522,6 +546,13 @@ const SETTINGS = [
         ['announcement', 'admin.s.announcement', '', 'admin.s.announcementHint'],
         ['delivery_info', 'admin.s.delivery', '', null, true],
         ['return_policy', 'admin.s.returns', '', null, true]
+    ] },
+    { group: 'admin.textsEn', fields: [
+        ['address_en', 'admin.s.address', 'Tashkent, Uzbekistan'],
+        ['working_hours_en', 'admin.s.hours', ''],
+        ['announcement_en', 'admin.s.announcement', '', 'admin.s.announcementHint'],
+        ['delivery_info_en', 'admin.s.delivery', '', null, true],
+        ['return_policy_en', 'admin.s.returns', '', null, true]
     ] }
 ];
 
@@ -535,10 +566,10 @@ async function settingsTab(area, isCurrent) {
                     <h2>${t(g.group)}</h2>
                     <div class="form-grid">
                         ${g.fields.map(([key, label, ph, hint, long]) => `
-                            <div class="field ${long || key === 'announcement' ? 'field--full' : ''}">
+                            <div class="field ${long || key.startsWith('announcement') ? 'field--full' : ''}">
                                 <label for="s-${key}">${t(label)}</label>
                                 ${long ? `<textarea class="input" id="s-${key}" name="${key}" rows="3" maxlength="2000">${esc(data[key] || '')}</textarea>`
-                                    : `<input class="input" id="s-${key}" name="${key}" value="${esc(data[key] || '')}" placeholder="${esc(ph)}" maxlength="${key === 'announcement' ? 300 : 120}">`}
+                                    : `<input class="input" id="s-${key}" name="${key}" value="${esc(data[key] || '')}" placeholder="${esc(ph)}" maxlength="${key.startsWith('announcement') ? 300 : 120}">`}
                                 ${hint ? `<small class="muted">${t(hint)}</small>` : ''}
                             </div>`).join('')}
                     </div>

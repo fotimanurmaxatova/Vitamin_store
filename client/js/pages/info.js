@@ -46,7 +46,7 @@ export async function renderContact(main) {
         s.email && `<li><a href="mailto:${esc(s.email)}">${icon('mail')}${esc(s.email)}</a></li>`,
         s.working_hours && `<li><span>${icon('clock')}${esc(s.working_hours)}</span></li>`
     ].filter(Boolean);
-    const address = s.address || 'Toshkent, O‘zbekiston';
+    const address = s.address || t('contact.defaultAddress');
 
     main.innerHTML = `
         <div class="container-xl">

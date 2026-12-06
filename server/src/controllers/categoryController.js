@@ -1,19 +1,27 @@
 const pool = require('../config/db');
 const HttpError = require('../utils/httpError');
 
+const { langOf } = require('../utils/lang');
+
 const SELECT = `c.id, c.name, c.slug, c.description, c.parent_id, c.sort_order`;
+// English visitors get the English name/description when there is one.
+const SELECT_EN = `c.id, COALESCE(ct.name, c.name) AS name, c.slug, COALESCE(ct.description, c.description) AS description,
+                   c.parent_id, c.sort_order`;
+const JOIN_EN = "LEFT JOIN category_translations ct ON ct.category_id = c.id AND ct.lang = 'en'";
 
 // GET /api/categories            -> flat list (each row has parent_id)
 // GET /api/categories?tree=true  -> top-level categories with a `children` array
 // product_count of a parent includes the products of its children.
 const list = async (req, res, next) => {
     try {
+        const en = langOf(req) === 'en';
+        res.vary('Accept-Language');
         const result = await pool.query(
-            `SELECT ${SELECT},
+            `SELECT ${en ? SELECT_EN : SELECT},
                     (SELECT COUNT(*) FROM products p
                      JOIN categories pc ON pc.id = p.category_id
                      WHERE p.is_active AND (pc.id = c.id OR pc.parent_id = c.id)) AS product_count
-             FROM categories c
+             FROM categories c ${en ? JOIN_EN : ''}
              ORDER BY c.parent_id NULLS FIRST, c.sort_order, c.name`
         );
         const rows = result.rows.map((r) => ({ ...r, product_count: Number(r.product_count) }));

@@ -182,3 +182,63 @@ describe('Dia.Beauty catalog features', () => {
         expect((await request(app).get('/api/products?sort=popular')).status).toBe(200);
     });
 });
+
+describe('English content (Accept-Language)', () => {
+    let product;
+    beforeAll(async () => {
+        product = await createProduct(admin.token, vitamins.id, {
+            name: 'Biotin', price: 10, description: 'Soch va tirnoq uchun', volume: '60 kapsula',
+            usage_instructions: 'Kuniga 1 kapsula',
+            translations: { en: { description: 'For hair and nails', volume: '60 capsules' } }
+        });
+    });
+
+    test('English visitors get the translation, Uzbek visitors the original', async () => {
+        const en = await request(app).get(`/api/products/${product.id}`).set('Accept-Language', 'en-US,en;q=0.9');
+        expect(en.body.data).toMatchObject({ description: 'For hair and nails', volume: '60 capsules' });
+        expect(en.headers.vary).toMatch(/Accept-Language/);
+
+        const uz = await request(app).get(`/api/products/${product.id}`).set('Accept-Language', 'uz');
+        expect(uz.body.data).toMatchObject({ description: 'Soch va tirnoq uchun', volume: '60 kapsula' });
+    });
+
+    test('a field without a translation falls back to Uzbek', async () => {
+        const en = await request(app).get(`/api/products/${product.id}`).query({ lang: 'en' });
+        expect(en.body.data.usage_instructions).toBe('Kuniga 1 kapsula');
+    });
+
+    test('no Accept-Language header means Uzbek', async () => {
+        const res = await request(app).get(`/api/products/${product.id}`);
+        expect(res.body.data.description).toBe('Soch va tirnoq uchun');
+    });
+
+    test('admin sees originals and translations, and can update only the English text', async () => {
+        const upd = await request(app).put(`/api/products/${product.id}`).set(bearer(admin.token))
+            .send({ translations: { en: { description: 'Supports hair, skin and nails', usage_instructions: 'One capsule a day' } } });
+        expect(upd.status).toBe(200);
+        expect(upd.body.data.description).toBe('Soch va tirnoq uchun');
+        expect(upd.body.data.translations.en).toMatchObject({ description: 'Supports hair, skin and nails', usage_instructions: 'One capsule a day' });
+
+        const en = await request(app).get(`/api/products/${product.id}`).query({ lang: 'en' });
+        expect(en.body.data.usage_instructions).toBe('One capsule a day');
+    });
+
+    test('clearing every English field removes the translation', async () => {
+        const empty = Object.fromEntries(['description', 'benefits', 'usage_instructions', 'storage_conditions', 'shelf_life', 'volume'].map((f) => [f, '']));
+        await request(app).put(`/api/products/${product.id}`).set(bearer(admin.token)).send({ translations: { en: empty } });
+        const { rows } = await pool.query('SELECT 1 FROM product_translations WHERE product_id = $1', [product.id]);
+        expect(rows).toHaveLength(0);
+    });
+
+    test('only English translations are accepted', async () => {
+        const res = await request(app).put(`/api/products/${product.id}`).set(bearer(admin.token))
+            .send({ translations: { fr: { description: 'Pour les cheveux' } } });
+        expect(res.status).toBe(400);
+    });
+
+    test('an unknown ?lang value is ignored, never put into SQL', async () => {
+        const res = await request(app).get('/api/products').query({ lang: "en'; DROP TABLE products;--" });
+        expect(res.status).toBe(200);
+        expect(res.body.data.length).toBeGreaterThan(0);
+    });
+});

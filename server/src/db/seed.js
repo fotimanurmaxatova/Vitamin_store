@@ -21,6 +21,7 @@ async function connectWithRetry(attempts = 4) {
     }
 }
 
+const { CATEGORY_EN, productEn, DEFAULT_SETTINGS_EN } = require('./catalog.en');
 const { CATEGORIES, SECTION_OF, DEFAULT_SETTINGS, PRODUCTS, toUzs, USD_RATE, RATE_DATE } = require('./catalog');
 
 const OLD_TO_NEW = {
@@ -96,6 +97,33 @@ const resetOldCatalog = async (client, ids) => {
     console.log(`Old catalog: ${deleted} deleted, ${archived} archived, ${removed.rowCount} categories removed`);
 };
 
+// English texts of one catalog product -> product_translations
+const saveEnglish = async (client, productId, p) => {
+    const en = productEn(p);
+    if (!en) return;
+    await client.query(
+        `INSERT INTO product_translations
+            (product_id, lang, description, benefits, usage_instructions, storage_conditions, shelf_life, volume)
+         VALUES ($1, 'en', $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (product_id, lang) DO UPDATE SET description = EXCLUDED.description,
+            benefits = EXCLUDED.benefits, usage_instructions = EXCLUDED.usage_instructions,
+            storage_conditions = EXCLUDED.storage_conditions, shelf_life = EXCLUDED.shelf_life,
+            volume = EXCLUDED.volume`,
+        [productId, en.description, en.benefits, en.usage_instructions, en.storage_conditions, en.shelf_life, en.volume]
+    );
+};
+
+const upsertCategoryEnglish = async (client) => {
+    for (const [slug, [name, description]] of Object.entries(CATEGORY_EN)) {
+        await client.query(
+            `INSERT INTO category_translations (category_id, lang, name, description)
+             SELECT id, 'en', $2, $3 FROM categories WHERE slug = $1
+             ON CONFLICT (category_id, lang) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description`,
+            [slug, name, description]
+        );
+    }
+};
+
 const upsertProducts = async (client, ids) => {
     let added = 0; let updated = 0;
     for (const p of PRODUCTS) {
@@ -118,15 +146,16 @@ const upsertProducts = async (client, ids) => {
                 [sectionId(ids, p), p.benefits, toUzs(p.usd), toUzs(p.compareUsd), p.origin, p.image || null,
                     p.usage, p.benefits, p.storage, p.shelf, p.volume || null, existing.rows[0].id]
             );
+            await saveEnglish(client, existing.rows[0].id, p);
             updated += 1;
         } else {
             await client.query(
                 `INSERT INTO products (category_id, name, brand, description, price, compare_at_price,
                     origin_country, image_url, is_bestseller, is_new, usage_instructions, benefits,
                     storage_conditions, shelf_life, volume, stock_quantity)
-                 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15, 10)`,
+                 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15, 10) RETURNING id`,
                 values
-            );
+            ).then(async ({ rows }) => saveEnglish(client, rows[0].id, p));
             added += 1;
         }
     }
@@ -189,7 +218,8 @@ const upsertAdmin = async (client) => {
             ['O‘zbekiston bo‘ylab yetkazib berish | Original mahsulotlar | Eng yaxshi versiyangiz uchun']
         );
         // Contact links: filled only where the admin has not set anything yet
-        for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
+        await upsertCategoryEnglish(client);
+        for (const [key, value] of Object.entries({ ...DEFAULT_SETTINGS, ...DEFAULT_SETTINGS_EN })) {
             await client.query(
                 `INSERT INTO site_settings (key, value) VALUES ($1, $2)
                  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value WHERE site_settings.value = ''`,

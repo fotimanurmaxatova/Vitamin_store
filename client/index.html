@@ -27,7 +27,7 @@
     <link rel="stylesheet" href="/css/responsive.css">
 </head>
 <body>
-    <a class="skip-link" href="#main">Asosiy mazmunga o‘tish</a>
+    <a class="skip-link" href="#main" data-i18n="a11y.skip">Asosiy mazmunga o‘tish</a>
 
     <!-- Icon sprite: referenced with <use href="#i-..."> -->
     <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
@@ -71,7 +71,7 @@
     <header class="site-header" id="site-header"></header>
 
     <main id="main" class="site-main" tabindex="-1">
-        <div class="page-loading" role="status">Yuklanmoqda…</div>
+        <div class="page-loading" role="status" data-i18n="common.loading">Yuklanmoqda…</div>
     </main>
 
     <footer class="site-footer" id="site-footer"></footer>
@@ -80,18 +80,18 @@
     <div class="offcanvas offcanvas-start drawer" tabindex="-1" id="mobile-nav" aria-labelledby="mobile-nav-title">
         <div class="drawer__head">
             <h2 class="drawer__title" id="mobile-nav-title">Menyu</h2>
-            <button type="button" class="icon-btn" data-bs-dismiss="offcanvas" aria-label="Menyuni yopish">
+            <button type="button" class="icon-btn" data-bs-dismiss="offcanvas" aria-label="Menyuni yopish" data-i18n-label="nav.closeMenu">
                 <svg class="icon"><use href="#i-close"/></svg>
             </button>
         </div>
-        <nav class="drawer__body mobile-nav" id="mobile-nav-links" aria-label="Mobil menyu"></nav>
+        <nav class="drawer__body mobile-nav" id="mobile-nav-links" aria-label="Mobil menyu" data-i18n-label="nav.mobileMenu"></nav>
     </div>
 
     <!-- Shopping bag (filled in phase 4) -->
     <div class="offcanvas offcanvas-end drawer" tabindex="-1" id="cart-drawer" aria-labelledby="cart-title">
         <div class="drawer__head">
             <h2 class="drawer__title" id="cart-title">Savat</h2>
-            <button type="button" class="icon-btn" data-bs-dismiss="offcanvas" aria-label="Savatni yopish">
+            <button type="button" class="icon-btn" data-bs-dismiss="offcanvas" aria-label="Savatni yopish" data-i18n-label="cart.close">
                 <svg class="icon"><use href="#i-close"/></svg>
             </button>
         </div>
@@ -102,12 +102,12 @@
     <div class="offcanvas offcanvas-top search-panel" tabindex="-1" id="search-panel" aria-labelledby="search-title">
         <div class="container-xl search-panel__inner">
             <form class="search-form" id="search-form" role="search">
-                <label class="visually-hidden" for="search-input" id="search-title">Mahsulot qidirish</label>
+                <label class="visually-hidden" for="search-input" id="search-title" data-i18n="search.label">Mahsulot qidirish</label>
                 <svg class="icon search-form__icon"><use href="#i-search"/></svg>
                 <input class="search-form__input" id="search-input" name="q" type="search" maxlength="100"
-                       placeholder="Mahsulot, brend yoki kategoriya" autocomplete="off">
-                <button class="btn-dia btn-dia--primary" type="submit">Qidirish</button>
-                <button type="button" class="icon-btn" data-bs-dismiss="offcanvas" aria-label="Qidiruvni yopish">
+                       placeholder="Mahsulot, brend yoki kategoriya" data-i18n-placeholder="search.placeholder" autocomplete="off">
+                <button class="btn-dia btn-dia--primary" type="submit" data-i18n="search.submit">Qidirish</button>
+                <button type="button" class="icon-btn" data-bs-dismiss="offcanvas" aria-label="Qidiruvni yopish" data-i18n-label="search.close">
                     <svg class="icon"><use href="#i-close"/></svg>
                 </button>
             </form>

@@ -365,6 +365,10 @@ export default {
     'admin.s.err.instagram': 'Instagram @username ko‘rinishida bo‘lsin.',
     'admin.s.err.phone': 'Telefon raqami noto‘g‘ri.',
     'admin.s.err.email': 'Email manzili noto‘g‘ri.',
+    'admin.uzHint': 'Bu bo‘limdagi matnlar o‘zbek tilida. Inglizcha varianti pastda.',
+    'admin.english': 'Inglizcha matn (ixtiyoriy)',
+    'admin.englishHint': 'Ingliz tilidagi mehmonlar shu matnni ko‘radi. Bo‘sh qolgan maydon o‘rniga o‘zbekcha matn chiqadi. Nom va brend ikkala tilda bir xil.',
+    'admin.textsEn': 'Ingliz tilidagi matnlar',
     'admin.saveSettings': 'Sozlamalarni saqlash',
     'admin.settingsSaved': 'Sozlamalar saqlandi. Saytda sahifa yangilanganda ko‘rinadi.',
     'status.pending': 'Qabul qilindi',
@@ -486,5 +490,22 @@ export default {
 
     'common.loading': 'Yuklanmoqda…',
     'common.close': 'Yopish',
-    'common.currency': 'so‘m'
+    'common.currency': 'so‘m',
+    'common.items': '{n} ta mahsulot',
+
+    'a11y.skip': 'Asosiy mazmunga o‘tish',
+    'nav.mainMenu': 'Asosiy menyu',
+    'nav.mobileMenu': 'Mobil menyu',
+    'nav.closeMenu': 'Menyuni yopish',
+    'cart.close': 'Savatni yopish',
+    'search.label': 'Mahsulot qidirish',
+    'search.close': 'Qidiruvni yopish',
+    'shop.pages': 'Sahifalar',
+    'contact.defaultAddress': 'Toshkent, O‘zbekiston',
+    'legal.nav': 'Ma’lumot sahifalari',
+    'legal.updated': 'Oxirgi yangilanish: {date}',
+    'legal.ask': 'Savol berish',
+    'lang.label': 'Til',
+    'lang.switchTo': 'Switch to English',
+    'meta.description': 'Dia.Beauty: AQShdan vitaminlar va BADlar, Koreyadan skincare va makeup. O‘zbekiston bo‘ylab yetkazib berish, narxlar so‘mda.'
 };

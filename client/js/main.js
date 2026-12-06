@@ -1,6 +1,6 @@
 // Entry point: loads shared data once, draws the header/footer and starts the router.
 import { api } from './api.js';
-import { t, translateDom } from './i18n/index.js';
+import { t, translateDom, getLanguage } from './i18n/index.js';
 import { esc, icon, qs } from './utils/dom.js';
 import { renderHeader, renderFooter } from './components/index.js';
 import { updateCounts, setActiveNav, watchScroll, initSearch } from './components/header.js';
@@ -44,8 +44,16 @@ async function loadShared() {
     const cosmeticBrands = [...(value(skincareBrands) || []), ...(value(makeupBrands) || [])]
         .filter((b, i, all) => all.findIndex((x) => x.name === b.name) === i)
         .sort((a, b) => a.name.localeCompare(b.name));
+    // English visitors see the admin's English texts (address_en, ...) where they exist.
+    const rawSettings = value(settings) || {};
+    const localSettings = { ...rawSettings };
+    if (getLanguage() === 'en') {
+        ['address', 'working_hours', 'announcement', 'delivery_info', 'return_policy'].forEach((k) => {
+            if (rawSettings[`${k}_en`]) localSettings[k] = rawSettings[`${k}_en`];
+        });
+    }
     return {
-        settings: value(settings) || {},
+        settings: localSettings,
         tree: value(tree) || [],
         brands: {
             vitamins: value(vitaminBrands) || [],
