@@ -16,7 +16,8 @@ import { renderLogin, renderRegister } from './pages/auth.js';
 import { renderAccount } from './pages/account.js';
 import { renderAdmin } from './pages/admin.js';
 import { renderAbout, renderContact, renderFaq, renderWishlist, renderSuccess } from './pages/info.js';
-import { renderSoon, renderNotFound } from './pages/simple.js';
+import { renderNotFound } from './pages/simple.js';
+import { renderLegal } from './pages/legal.js';
 import { setShared } from './shared.js';
 
 // Close any open drawer when the page changes.
@@ -88,7 +89,7 @@ async function boot() {
     route('/faq', renderFaq);
     route('/order-success', renderSuccess);
     route('/checkout', renderCheckout);
-    ['delivery', 'returns', 'privacy', 'terms'].forEach((p) => route(`/${p}`, renderSoon(t(`footer.${p}`))));
+    ['delivery', 'returns', 'privacy', 'terms'].forEach((p) => route(`/${p}`, renderLegal(p)));
     setNotFound(renderNotFound);
 
     onRouteChange((path) => { closeOverlays(); setActiveNav(path); });
