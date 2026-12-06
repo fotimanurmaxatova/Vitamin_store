@@ -185,4 +185,15 @@ describe('Admin dashboard and archiving', () => {
         expect(res.body.archived).toBe(true);
         expect((await request(app).get(`/api/products/${vitaminC.id}`)).status).toBe(404);
     });
+
+    test('admin can still open an archived product to edit or restore it', async () => {
+        expect((await request(app).get(`/api/admin/products/${vitaminC.id}`).set(bearer(alice.token))).status).toBe(403);
+        const res = await request(app).get(`/api/admin/products/${vitaminC.id}`).set(bearer(admin.token));
+        expect(res.status).toBe(200);
+        expect(res.body.data.is_active).toBe(false);
+        const restored = await request(app).put(`/api/products/${vitaminC.id}`)
+            .set(bearer(admin.token)).send({ is_active: true });
+        expect(restored.body.data.is_active).toBe(true);
+        expect((await request(app).get(`/api/products/${vitaminC.id}`)).status).toBe(200);
+    });
 });

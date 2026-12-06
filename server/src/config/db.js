@@ -11,7 +11,7 @@ const pool = new Pool({
     ssl: useSsl ? { rejectUnauthorized: true } : false,
     max: 10,
     idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 10000
+    connectionTimeoutMillis: 20000   // Neon may need a few seconds to wake up
 });
 
 pool.on('error', (err) => {

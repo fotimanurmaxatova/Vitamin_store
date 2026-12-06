@@ -14,6 +14,7 @@ import { renderCartPage } from './pages/cart.js';
 import { renderCheckout } from './pages/checkout.js';
 import { renderLogin, renderRegister } from './pages/auth.js';
 import { renderAccount } from './pages/account.js';
+import { renderAdmin } from './pages/admin.js';
 import { renderAbout, renderContact, renderFaq, renderWishlist, renderSuccess } from './pages/info.js';
 import { renderSoon, renderNotFound } from './pages/simple.js';
 import { setShared } from './shared.js';
@@ -80,6 +81,7 @@ async function boot() {
     route('/login', renderLogin);
     route('/register', renderRegister);
     route('/account', renderAccount);
+    route('/admin', renderAdmin);
     route('/wishlist', renderWishlist);
     route('/about', renderAbout);
     route('/contact', renderContact);

@@ -43,6 +43,7 @@ export async function renderAccount(main, query, isCurrent) {
                     <nav aria-label="${t('nav.account')}">
                         <ul class="account__nav">
                             ${TABS.map((x) => `<li><a href="#/account?tab=${x.id}" ${x.id === tab ? 'aria-current="page"' : ''}>${icon(x.icon)}${t(x.label)}</a></li>`).join('')}
+                            ${session.isAdmin ? `<li class="account__nav-sep"><a href="#/admin">${icon('chart')}${t('admin.title')}</a></li>` : ''}
                             <li><button type="button" id="logout">${icon('logout')}${t('account.logout')}</button></li>
                         </ul>
                     </nav>

@@ -70,7 +70,7 @@ export function updateCounts() {
     set('#cart-count', cart.count());
     set('#wish-count', wishlist.count());
     const account = qs('#account-link');
-    if (account) account.href = session.token ? '#/account' : '#/login';
+    if (account) account.href = !session.token ? '#/login' : session.isAdmin ? '#/admin' : '#/account';
 }
 
 // Marks the current section in the main navigation.

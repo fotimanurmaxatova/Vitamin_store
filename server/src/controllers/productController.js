@@ -95,10 +95,11 @@ const listProducts = (includeInactive) => async (req, res, next) => {
     } catch (error) { next(error); }
 };
 
-const getOne = async (req, res, next) => {
+// Public: only active products. Admin: archived ones too, so they can be edited.
+const findOne = (includeInactive) => async (req, res, next) => {
     try {
         const result = await pool.query(
-            `SELECT ${COLUMNS} FROM ${FROM} WHERE p.id = $1 AND p.is_active = TRUE`,
+            `SELECT ${COLUMNS} FROM ${FROM} WHERE p.id = $1${includeInactive ? '' : ' AND p.is_active = TRUE'}`,
             [req.params.id]
         );
         if (result.rows.length === 0) throw new HttpError(404, 'Product not found');
@@ -218,5 +219,7 @@ module.exports = {
     brands,
     listPublic: listProducts(false),
     listAdmin: listProducts(true),
-    getOne, create, update, remove
+    getOne: findOne(false),
+    getOneAdmin: findOne(true),
+    create, update, remove
 };

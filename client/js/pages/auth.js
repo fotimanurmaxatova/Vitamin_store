@@ -57,7 +57,7 @@ const bindPasswordToggles = (root) => qsa('.toggle-pass', root).forEach((btn) =>
 
 const goNext = (query) => {
     const next = String(query.next || '');
-    window.location.hash = next.startsWith('/') ? `#${next}` : '#/account';
+    window.location.hash = next.startsWith('/') ? `#${next}` : session.isAdmin ? '#/admin' : '#/account';
 };
 
 export async function renderLogin(main, query) {

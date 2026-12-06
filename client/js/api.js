@@ -125,6 +125,7 @@ export const api = {
     admin: {
         stats: () => request('/api/admin/stats', { auth: true }),
         products: (params = {}) => request(`/api/admin/products${toQuery(params)}`, { auth: true }),
+        product: (id) => request(`/api/admin/products/${id}`, { auth: true }),
         createProduct: (body) => request('/api/products', { method: 'POST', body, auth: true }),
         updateProduct: (id, body) => request(`/api/products/${id}`, { method: 'PUT', body, auth: true }),
         deleteProduct: (id) => request(`/api/products/${id}`, { method: 'DELETE', auth: true }),

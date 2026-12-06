@@ -8,6 +8,19 @@
 require('dotenv').config();
 const bcrypt = require('bcryptjs');
 const pool = require('../config/db');
+// Neon puts an idle database to sleep; the first connection can time out while it wakes.
+async function connectWithRetry(attempts = 4) {
+    for (let i = 1; ; i += 1) {
+        try {
+            return await pool.connect();
+        } catch (error) {
+            if (i >= attempts) throw error;
+            console.log(`Database not reachable yet (${error.message}), retrying ${i}/${attempts - 1}...`);
+            await new Promise((r) => setTimeout(r, 3000 * i));
+        }
+    }
+}
+
 const { CATEGORIES, SECTION_OF, DEFAULT_SETTINGS, PRODUCTS, toUzs, USD_RATE, RATE_DATE } = require('./catalog');
 
 const OLD_TO_NEW = {
@@ -127,20 +140,41 @@ const upsertAdmin = async (client) => {
         return;
     }
     const hash = await bcrypt.hash(ADMIN_PASSWORD, 10);
-    const { rows } = await client.query(
-        `INSERT INTO users (full_name, username, email, password_hash, role)
-         VALUES ('Dia.Beauty Admin', LOWER($1), LOWER($2), $3, 'admin')
-         ON CONFLICT (email) DO UPDATE SET role = 'admin', username = LOWER($1), password_hash = $3
-         RETURNING id`,
-        [ADMIN_USERNAME, ADMIN_EMAIL, hash]
-    );
+    // The username may already belong to an account someone registered on the site:
+    // that account is promoted to admin instead of creating a clashing second one.
+    const find = async (sql, value) => (await client.query(sql, [value])).rows[0]?.id;
+    const byUsername = await find('SELECT id FROM users WHERE LOWER(username) = LOWER($1)', ADMIN_USERNAME);
+    const byEmail = await find('SELECT id FROM users WHERE LOWER(email) = LOWER($1)', ADMIN_EMAIL);
+    let rows;
+    if (byUsername) {
+        // keep the account's own email if ADMIN_EMAIL is already used by another account
+        const setEmail = !byEmail || byEmail === byUsername;
+        ({ rows } = await client.query(
+            `UPDATE users SET role = 'admin', password_hash = $2${setEmail ? ', email = LOWER($3)' : ''}
+             WHERE id = $1 RETURNING id`,
+            setEmail ? [byUsername, hash, ADMIN_EMAIL] : [byUsername, hash]
+        ));
+    } else if (byEmail) {
+        ({ rows } = await client.query(
+            `UPDATE users SET role = 'admin', username = LOWER($2), password_hash = $3 WHERE id = $1 RETURNING id`,
+            [byEmail, ADMIN_USERNAME, hash]
+        ));
+    } else {
+        ({ rows } = await client.query(
+            `INSERT INTO users (full_name, username, email, password_hash, role)
+             VALUES ('Dia.Beauty Admin', LOWER($1), LOWER($2), $3, 'admin') RETURNING id`,
+            [ADMIN_USERNAME, ADMIN_EMAIL, hash]
+        ));
+    }
     console.log(`Admin account ready: username "${ADMIN_USERNAME.toLowerCase()}" (user id ${rows[0].id})`);
 };
 
 (async () => {
     let client;
     try {
-        client = await pool.connect();
+        client = await connectWithRetry();
+        // a dropped connection becomes a normal error instead of crashing node
+        client.on('error', (err) => console.error('Database connection lost:', err.message));
         await client.query('BEGIN');
         // first remove old subcategories (their names would clash with the new ones)
         await flattenCategories(client);

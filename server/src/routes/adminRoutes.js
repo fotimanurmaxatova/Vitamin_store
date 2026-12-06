@@ -23,6 +23,7 @@ router.get('/ping', (req, res) => {
 
 router.get('/stats', adminController.stats);
 router.get('/products', productListRules, checkValidation, productController.listAdmin);
+router.get('/products/:id', idParam, checkValidation, productController.getOneAdmin);
 router.get('/orders', orderListRules, checkValidation, orderController.listAll);
 router.put('/settings', settingsRules, checkValidation, settingsController.update);
 router.get('/messages', contactController.list);
