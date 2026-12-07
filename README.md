@@ -176,4 +176,5 @@ iHerb/Vitacost for this academic project; prices were converted to UZS at the Ce
 of 3 December 2026. The looping product films (Glad2Glow on the Shop page, Plantifique PDRN on the Home page,
 Medicube in the Makeup tile, Skinsens on the FAQ page) and the About-page collage photos (Medicube, Arencia, Anua)
 were found on Pinterest and are used here only as illustration for this academic project. The peach serum image in the
-Home "drops" band is an AI campaign by Susanne Beaues (@ssuzilife). Fonts: Bodoni Moda and Jost (SIL Open Font License, see `client/assets/fonts`).
+Home "drops" band is an AI campaign by Susanne Beaues (@ssuzilife). The home hero photos (Anua, SKIN1004, Beauty of Joseon,
+AXIS-Y and the capsule portrait) were also found on Pinterest and are used only as illustration. Fonts: Bodoni Moda and Jost (SIL Open Font License, see `client/assets/fonts`).

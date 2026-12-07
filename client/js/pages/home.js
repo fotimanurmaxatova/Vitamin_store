@@ -13,12 +13,17 @@ const SLIDES = [
     {   // 1 — Korean skincare
         eyebrow: ['hero.eyebrow', 'hero.eyebrow2'], title: 'hero.title', text: 'hero.text',
         primary: { label: 'hero.s1.cta', href: '#/shop?category=skincare' }, secondary: { label: 'hero.catalog', href: '#/shop' },
-        photo: '/assets/images/hero-skincare.jpg', position: '78% center', tone: '#F6E3D9'
+        main: 'hero-anua', side: 'hero-centella', tone: '#FBE4E2'
     },
-    {   // 2 — wellness / vitamins
+    {   // 2 — sun care
+        eyebrow: ['hero.s3.eyebrow', 'hero.s3.eyebrow2'], title: 'hero.s3.title', text: 'hero.s3.text',
+        primary: { label: 'hero.s3.cta', href: '#/shop?category=skincare&search=sun' }, secondary: { label: 'hero.catalog', href: '#/shop' },
+        main: 'hero-boj', side: 'hero-axisy', tone: '#E8EFF8'
+    },
+    {   // 3 — wellness / vitamins
         eyebrow: ['hero.s2.eyebrow', 'hero.s2.eyebrow2'], title: 'hero.s2.title', text: 'hero.s2.text',
         primary: { label: 'hero.s2.cta', href: '#/shop?category=vitamins' }, secondary: { label: 'hero.catalog', href: '#/shop' },
-        photo: '/assets/images/hero-wellness.jpg', position: '58% center', tone: '#F9D3D3'
+        main: 'hero-capsule', side: 'hero-vitamins', tone: '#FBE7DC'
     }
 ];
 
@@ -57,8 +62,13 @@ export async function renderHome(main, _query, isCurrent) {
                     <div class="hero__slide${i === 0 ? ' is-active' : ''}" role="group" aria-roledescription="slide"
                          aria-label="${t('hero.goTo', { n: i + 1 })}" ${i ? 'aria-hidden="true"' : ''} data-tone="${s.tone}">
                         <div class="hero__media">
-                            <img src="${s.photo}" alt="" ${i === 0 ? 'fetchpriority="high"' : 'loading="lazy"'}
-                                 data-position="${s.position}">
+                            <figure class="hero__frame hero__frame--main">
+                                <img src="/assets/images/${s.main}.jpg" alt="" width="640" height="800" ${i === 0 ? 'fetchpriority="high"' : 'loading="lazy"'}>
+                            </figure>
+                            <figure class="hero__frame hero__frame--side">
+                                <img src="/assets/images/${s.side}.jpg" alt="" width="540" height="720" loading="lazy">
+                            </figure>
+                            <span class="hero__drop" aria-hidden="true"></span>
                         </div>
                         <div class="container-xl hero__inner">
                             <div class="hero__copy">
@@ -154,8 +164,6 @@ export async function renderHome(main, _query, isCurrent) {
         ${productSection('sale', 'home.sale', 'home.saleText', '#/shop?on_sale=true')}
         ${productSection('new', 'home.new', 'home.newText', '#/shop?is_new=true', true)}`;
 
-    // object-position set through CSSOM (inline style attributes are blocked by the CSP)
-    qsa('.hero__media img', main).forEach((img) => { img.style.objectPosition = img.dataset.position; });
     // each slide has its own background tone so the photo fades into it
     qsa('.hero__slide', main).forEach((slide) => slide.style.setProperty('--hero-tone', slide.dataset.tone));
     startCarousel(main);
