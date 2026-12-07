@@ -1,6 +1,7 @@
 // Home page, following the approved mockup:
 // photo hero -> category circles -> "A Little More You" -> bestsellers ->
 // Korean brands + Telegram banners -> sale -> new arrivals.
+import { ambientVideo, settleAmbientVideos, drips } from '../components/media.js';
 import { t } from '../i18n/index.js';
 import { api } from '../api.js';
 import { esc, icon, qs, qsa } from '../utils/dom.js';
@@ -111,6 +112,27 @@ export async function renderHome(main, _query, isCurrent) {
 
         ${productSection('best', 'home.bestsellers', 'home.bestsellersText', '#/shop?bestseller=true')}
 
+        <section class="container-xl drip-wrap" aria-labelledby="drip-title">
+            <div class="drip-band">
+                <span class="bubble bubble--1" aria-hidden="true"></span>
+                <span class="bubble bubble--2" aria-hidden="true"></span>
+                <span class="bubble bubble--3" aria-hidden="true"></span>
+                <div class="drip-band__copy">
+                    <ul class="drip-band__tags">
+                        <li>PDRN</li><li>${t('drip.tag2')}</li><li>${t('drip.tag3')}</li>
+                    </ul>
+                    <h2 id="drip-title">${t('drip.title')}</h2>
+                    <p>${t('drip.text')}</p>
+                    <a class="btn-dia btn-dia--primary" href="#/shop?category=skincare&search=serum">${t('drip.cta')}${icon('arrow')}</a>
+                </div>
+                <div class="drip-band__media">
+                    <div class="liquid-frame">${ambientVideo('home-pdrn', { w: 600, h: 750 })}</div>
+                    <figure class="drip-band__card"><img src="/assets/images/drip-peach-flow.jpg" alt="" width="640" height="813" loading="lazy"></figure>
+                </div>
+                ${drips(9)}
+            </div>
+        </section>
+
         <section class="container-xl banner-row">
             <div class="banner banner--silk">
                 <h2>${t('home.koreanTitle')}</h2>
@@ -137,6 +159,7 @@ export async function renderHome(main, _query, isCurrent) {
     // each slide has its own background tone so the photo fades into it
     qsa('.hero__slide', main).forEach((slide) => slide.style.setProperty('--hero-tone', slide.dataset.tone));
     startCarousel(main);
+    settleAmbientVideos(main);
     await fillRows(main, isCurrent);
 }
 

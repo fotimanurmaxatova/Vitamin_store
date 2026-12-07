@@ -5,6 +5,7 @@
 //     section tabs, brand chips, sidebar filters, product grid and pages.
 // Filters live in the URL, so a filtered list can be bookmarked or shared.
 // Changing a filter uses history.replaceState and reloads only the results.
+import { ambientVideo, settleAmbientVideos, drips } from '../components/media.js';
 import { t } from '../i18n/index.js';
 import { api } from '../api.js';
 import { esc, icon, qs, qsa } from '../utils/dom.js';
@@ -56,12 +57,33 @@ export async function renderShop(main, query, isCurrent) {
 }
 
 /* --------------------------------------------------------- overview */
+// A tall picture or film that opens two sections' grids (bento style)
+const FEATURES = {
+    skincare: { media: 'image', src: 'drip-anua-bottle', w: 720, h: 900, href: { category: 'skincare', brand: 'Anua' } },
+    makeup: { media: 'video', src: 'makeup-lipbalm', w: 600, h: 676, href: { category: 'makeup' } }
+};
+const featureTile = (slug, f) => `
+    <a class="feature-tile" href="${link(f.href)}">
+        ${f.media === 'video' ? ambientVideo(f.src, { w: f.w, h: f.h }) : `<img src="/assets/images/${f.src}.jpg" alt="" width="${f.w}" height="${f.h}" loading="lazy">`}
+        <span class="feature-tile__copy">
+            <strong>${t(`feature.${slug}.title`)}</strong>
+            <span>${t(`feature.${slug}.text`)}</span>
+            <span class="feature-tile__cta">${t('feature.cta')}${icon('arrow')}</span>
+        </span>
+    </a>`;
+
 async function renderOverview(main, isCurrent) {
     document.title = `${t('shop.title')} — Dia.Beauty`;
     main.innerHTML = `
         <div class="container-xl">
-            <header class="page-head"><h1>${t('shop.title')}</h1><p>${t('shop.subtitle')}</p></header>
-            ${searchBar()}
+            <div class="shop-hero">
+                <div class="shop-hero__copy">
+                    <header class="page-head"><h1>${t('shop.title')}</h1><p>${t('shop.subtitle')}</p></header>
+                    ${searchBar()}
+                </div>
+                <div class="shop-hero__media media-glow">${ambientVideo('shop-glow', { w: 540, h: 720 })}</div>
+                ${drips(5)}
+            </div>
 
             <ul class="section-cards">
                 ${SECTIONS.map((s) => `
@@ -85,19 +107,23 @@ async function renderOverview(main, isCurrent) {
                     <ul class="brand-chips" aria-label="${t('nav.brands')}">
                         ${brandsOf(s.slug).map((b) => `<li><a class="brand-chip" href="${link({ category: s.slug, brand: b.name })}">${esc(b.name)}<small>${b.product_count}</small></a></li>`).join('')}
                     </ul>
-                    <div class="product-grid" data-section="${s.slug}"><p class="page-loading">${t('common.loading')}</p></div>
+                    <div class="product-grid${FEATURES[s.slug] ? ' product-grid--feature' : ''}" data-section="${s.slug}"><p class="page-loading">${t('common.loading')}</p></div>
                 </section>`).join('')}
         </div>`;
 
     bindSearch(main, (q) => { window.location.hash = link({ search: q }); });
+    settleAmbientVideos(main);
 
     await Promise.all(SECTIONS.map(async (s) => {
         const grid = qs(`[data-section="${s.slug}"]`, main);
         try {
-            const { data } = await api.products({ category: s.slug, sort: 'popular', limit: 8 });
+            const feature = FEATURES[s.slug];
+            const { data } = await api.products({ category: s.slug, sort: 'popular', limit: feature ? 6 : 8 });
             if (!isCurrent()) return;
             renderGrid(grid, data);
+            if (feature) grid.insertAdjacentHTML('afterbegin', featureTile(s.slug, feature));
             bindProductActions(grid);
+            settleAmbientVideos(grid);
         } catch (error) {
             grid.innerHTML = `<p class="page-empty">${esc(error.message)}</p>`;
         }
