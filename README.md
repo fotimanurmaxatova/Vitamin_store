@@ -173,4 +173,5 @@ security configuration, and the equivalent self-managed Nginx + PM2 configuratio
 
 Product names, photos and prices belong to their brands and were taken from the brands' official stores and
 iHerb/Vitacost for this academic project; prices were converted to UZS at the Central Bank of Uzbekistan rate
-of 3 December 2026. Fonts: Bodoni Moda and Jost (SIL Open Font License, see `client/assets/fonts`).
+of 3 December 2026. The looping product films on the About and FAQ pages (Medicube, Skinsens) were found on Pinterest and
+are used here only as illustration for this academic project. Fonts: Bodoni Moda and Jost (SIL Open Font License, see `client/assets/fonts`).

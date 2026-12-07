@@ -24,7 +24,7 @@ export async function renderAbout(main) {
                         <li class="feature"><span class="feature__icon">${icon('truck')}</span>${t('about.f3')}</li>
                     </ul>
                 </div>
-                <div class="about-hero__img"><img src="/assets/images/about-althea.jpg" alt="" width="598" height="677"></div>
+                <div class="about-hero__img media-glow"><video src="/assets/video/about-glow.mp4" poster="/assets/images/about-glow-poster.jpg" width="600" height="676" muted loop playsinline autoplay preload="metadata" aria-hidden="true" tabindex="-1" data-ambient></video></div>
             </section>
             <section class="section values">
                 <div class="panel"><h3>${t('about.v1t')}</h3><p>${t('about.v1')}</p></div>
@@ -32,6 +32,7 @@ export async function renderAbout(main) {
                 <div class="panel"><h3>${t('about.v3t')}</h3><p>${t('about.v3')}</p></div>
             </section>
         </div>`;
+    settleAmbientVideos(main);
 }
 
 export async function renderContact(main) {
@@ -115,9 +116,11 @@ export async function renderFaq(main) {
                         <a class="btn-dia btn-dia--primary btn-dia--sm" href="#/contact">${t('faq.contact')}${icon('arrow')}</a>
                     </div>
                 </div>
-                <div class="faq__art"><img src="/assets/images/faq-axisy.jpg" alt="" width="599" height="677"></div>
+                <div class="faq__art media-glow"><video src="/assets/video/faq-jars.mp4" poster="/assets/images/faq-jars-poster.jpg" width="600" height="676" muted loop playsinline autoplay preload="metadata" aria-hidden="true" tabindex="-1" data-ambient></video></div>
             </div>
         </div>`;
+
+    settleAmbientVideos(main);
 }
 
 export async function renderWishlist(main, _q, isCurrent) {
@@ -155,4 +158,14 @@ export async function renderSuccess(main, query) {
                 </div>
             </section>
         </div>`;
+}
+
+// Decorative looping videos (About, FAQ): muted and hidden from screen readers.
+// Visitors who prefer reduced motion see the still poster instead.
+export function settleAmbientVideos(root) {
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    root.querySelectorAll('video[data-ambient]').forEach((v) => {
+        if (still) { v.removeAttribute('autoplay'); v.pause(); return; }
+        v.play().catch(() => { /* autoplay blocked: the poster stays */ });
+    });
 }
